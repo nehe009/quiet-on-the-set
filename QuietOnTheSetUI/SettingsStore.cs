@@ -11,7 +11,16 @@ internal sealed record Preferences(
     bool Locked = false,
     bool StartMinimized = false,
     bool HideNotifications = false,
-    PasswordVerifier? Password = null);
+    PasswordVerifier? Password = null)
+{
+    public Preferences WithVolumeLock(bool locked, int selectedMaximum, bool temporaryMaximum, PasswordVerifier? password) =>
+        this with
+        {
+            Locked = locked,
+            Maximum = locked && !temporaryMaximum ? selectedMaximum : Maximum,
+            Password = locked ? password : null
+        };
+}
 
 internal sealed class SettingsStore
 {

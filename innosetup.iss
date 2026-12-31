@@ -46,11 +46,22 @@ Source: "{#BinFolder}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 Type: files; Name: "{app}\NAudio.dll"
 
 [Code]
-function InitializeUninstall(): Boolean;
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+const
+  RunKey = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Run';
+  RunValue = 'QuietOnTheSet';
+var
+  Command, InstalledExe: String;
 begin
-  if RegValueExists(HKEY_CURRENT_USER, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Run', 'QuietOnTheSet') then
-    RegDeleteValue(HKEY_CURRENT_USER, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Run', 'QuietOnTheSet');
-  Result:= True;
+  if (CurUninstallStep = usPostUninstall) and
+     RegQueryStringValue(HKEY_CURRENT_USER, RunKey, RunValue, Command) then
+  begin
+    InstalledExe := ExpandConstant('{app}\{#MyAppExeName}');
+    Command := Trim(Command);
+    if (CompareText(Command, InstalledExe) = 0) or
+       (CompareText(Command, '"' + InstalledExe + '"') = 0) then
+      RegDeleteValue(HKEY_CURRENT_USER, RunKey, RunValue);
+  end;
 end;
 
 [Icons]

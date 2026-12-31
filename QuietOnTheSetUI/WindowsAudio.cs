@@ -5,17 +5,31 @@ namespace QuietOnTheSetUI;
 // This adapter owns the Core Audio objects on the WinForms STA thread.
 internal sealed class WindowsAudio : IDisposable
 {
-    private const int DeviceCheckIntervalMs = 500;
+    private const int DeviceRetryIntervalMs = 500;
     private const int NoDefaultEndpoint = unchecked((int)0x80070490);
     private const uint InProcessServer = 1;
     private static readonly Guid EnumeratorClass = new("BCDE0395-E52F-467C-8E3D-C4579291692E");
     private IMMDeviceEnumerator? enumerator;
+    private readonly EndpointNotifications notifications;
+    private bool notificationsRegistered;
     private IAudioEndpointVolume? endpoint;
     private string? deviceId;
-    private long nextDeviceCheck;
+    private long retryDeviceAfter;
+
+    public WindowsAudio()
+    {
+        notifications = new EndpointNotifications(() => DefaultOutputChanged?.Invoke());
+    }
+
+    public event Action? DefaultOutputChanged;
 
     public float? ReadVolume(int? maximum)
     {
+        if (Environment.TickCount64 < retryDeviceAfter)
+        {
+            return null;
+        }
+
         try
         {
             RefreshDevice();
@@ -38,21 +52,20 @@ internal sealed class WindowsAudio : IDisposable
         {
             // The endpoint or enumerator may be stale after a disconnect or service restart.
             Dispose();
+            retryDeviceAfter = Environment.TickCount64 + DeviceRetryIntervalMs;
             return null;
         }
     }
 
     private void RefreshDevice()
     {
-        long now = Environment.TickCount64;
-        if (now < nextDeviceCheck)
+        if (enumerator is null)
         {
-            return;
+            enumerator = (IMMDeviceEnumerator)Activator.CreateInstance(
+                Type.GetTypeFromCLSID(EnumeratorClass, throwOnError: true)!)!;
+            notificationsRegistered = enumerator.RegisterEndpointNotificationCallback(notifications) >= 0;
         }
 
-        nextDeviceCheck = now + DeviceCheckIntervalMs;
-        enumerator ??= (IMMDeviceEnumerator)Activator.CreateInstance(
-            Type.GetTypeFromCLSID(EnumeratorClass, throwOnError: true)!)!;
         int result = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia, out var device);
         if (result == NoDefaultEndpoint)
         {
@@ -97,6 +110,12 @@ internal sealed class WindowsAudio : IDisposable
         ReleaseEndpoint();
         if (enumerator is not null)
         {
+            if (notificationsRegistered)
+            {
+                enumerator.UnregisterEndpointNotificationCallback(notifications);
+                notificationsRegistered = false;
+            }
+
             Marshal.ReleaseComObject(enumerator);
             enumerator = null;
         }
@@ -104,6 +123,40 @@ internal sealed class WindowsAudio : IDisposable
 
     private enum DataFlow { Render = 0 }
     private enum Role { Multimedia = 1 }
+
+    [ComVisible(true), ClassInterface(ClassInterfaceType.None)]
+    private sealed class EndpointNotifications(Action outputChanged) : IMMNotificationClient
+    {
+        public void OnDeviceStateChanged(string deviceId, uint state) { }
+        public void OnDeviceAdded(string deviceId) { }
+        public void OnDeviceRemoved(string deviceId) { }
+        public void OnPropertyValueChanged(string deviceId, PropertyKey key) { }
+
+        public void OnDefaultDeviceChanged(DataFlow flow, Role role, string? deviceId)
+        {
+            if (flow == DataFlow.Render && role == Role.Multimedia)
+            {
+                outputChanged();
+            }
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PropertyKey
+    {
+        public Guid FormatId;
+        public uint PropertyId;
+    }
+
+    [ComImport, Guid("7991EEC9-7E89-4D85-8390-6C703CEC60C0"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IMMNotificationClient
+    {
+        void OnDeviceStateChanged([MarshalAs(UnmanagedType.LPWStr)] string deviceId, uint state);
+        void OnDeviceAdded([MarshalAs(UnmanagedType.LPWStr)] string deviceId);
+        void OnDeviceRemoved([MarshalAs(UnmanagedType.LPWStr)] string deviceId);
+        void OnDefaultDeviceChanged(DataFlow flow, Role role, [MarshalAs(UnmanagedType.LPWStr)] string? deviceId);
+        void OnPropertyValueChanged([MarshalAs(UnmanagedType.LPWStr)] string deviceId, PropertyKey key);
+    }
 
     // Each declaration keeps the native vtable slots through the last method we call.
     [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -113,6 +166,14 @@ internal sealed class WindowsAudio : IDisposable
 
         [PreserveSig]
         int GetDefaultAudioEndpoint(DataFlow flow, Role role, out IMMDevice device);
+
+        void GetDevice([MarshalAs(UnmanagedType.LPWStr)] string deviceId, out IMMDevice device);
+
+        [PreserveSig]
+        int RegisterEndpointNotificationCallback(IMMNotificationClient client);
+
+        [PreserveSig]
+        int UnregisterEndpointNotificationCallback(IMMNotificationClient client);
     }
 
     [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

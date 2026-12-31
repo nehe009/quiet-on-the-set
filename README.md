@@ -20,7 +20,7 @@ Options apply to the current launch. The same options may be written bare or pre
 | Argument | Effect |
 | --- | --- |
 | `lock` | Start with the volume limit locked. |
-| `maxvol=50` | Set the maximum to 50% for this launch. |
+| `maxvol=50` | Set the maximum to 50% for this launch. To save a new maximum, choose it with the slider and lock it. |
 | `min` | Start in the tray. |
 | `quiet` | Suppress tray balloons for this launch. |
 
@@ -45,7 +45,9 @@ For release validation, run the published app on Windows 10 and Windows 11 and c
 - Reduces a volume above the limit on lock and after later changes, while leaving lower volumes alone.
 - Follows a change of default output and recovers after unplugging or reconnecting the only output.
 - Starts in the tray with `min`, preserves the saved lock state, and applies a temporary cap with `lock maxvol=40`.
+- Restores the saved maximum after unlocking a temporary cap and restarting without arguments.
 - Updates the displayed level after a correction, restores the window from the tray, and exits after unlocking.
 - Starts on the next sign-in when enabled, and restores preferences after a restart.
+- Shows startup as disabled after moving the portable app to a new directory. Uninstalling an installed copy preserves startup registration for a separate portable copy.
 
 Based on [Quiet on the Set by Troy Larson](https://github.com/troylar/quiet-on-the-set) and the [fork by RenOfHeavens](https://github.com/RenOfHeavens/quiet-on-the-set). Distributed under the [MIT license](LICENSE).

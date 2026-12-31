@@ -17,6 +17,7 @@ public partial class Form1 : Form
     private readonly bool quietForSession;
     private Preferences preferences;
     private bool locked;
+    private bool usingLaunchMaximum;
     private bool startAutomatically;
     private bool startupSettingAvailable = true;
     private bool rendering;
@@ -51,12 +52,18 @@ public partial class Form1 : Form
         notifyIcon1.ContextMenuStrip = trayMenu;
         notifyIcon1.BalloonTipTitle = Text;
         volumeTrackBar.Value = options.Maximum ?? preferences.Maximum;
-        volumeTrackBar.ValueChanged += (_, _) => UpdateMaximumLabel();
+        usingLaunchMaximum = options.Maximum.HasValue;
+        volumeTrackBar.ValueChanged += (_, _) =>
+        {
+            usingLaunchMaximum = false;
+            UpdateMaximumLabel();
+        };
         UpdateMaximumLabel();
         currentVolumeLabel.Text = "—";
         footerLabel.Text = $"v{Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)}";
 
         FormClosing += HandleClosing;
+        FormClosed += (_, _) => audio.DefaultOutputChanged -= QueueAudioRefresh;
         Resize += (_, _) =>
         {
             if (WindowState == FormWindowState.Minimized && Visible)
@@ -72,6 +79,7 @@ public partial class Form1 : Form
 
     internal void Start()
     {
+        audio.DefaultOutputChanged += QueueAudioRefresh;
         RefreshVolume();
         audioTimer.Start();
         if (startHidden)
@@ -126,6 +134,18 @@ public partial class Form1 : Form
         label4.Text = volume.HasValue ? "Current Volume" : "No audio output";
     }
 
+    private void QueueAudioRefresh()
+    {
+        try
+        {
+            BeginInvoke((Action)RefreshVolume);
+        }
+        catch (InvalidOperationException) when (!IsHandleCreated || Disposing || IsDisposed)
+        {
+            // The notification can arrive while the window handle is being destroyed.
+        }
+    }
+
     private void ToggleLock()
     {
         string password = passwordTextBox.Text;
@@ -147,12 +167,8 @@ public partial class Form1 : Form
         }
 
         bool locking = !locked;
-        var updated = preferences with
-        {
-            Locked = locking,
-            Maximum = volumeTrackBar.Value,
-            Password = locking ? PasswordVerifier.Create(password) : null
-        };
+        var updated = preferences.WithVolumeLock(locking, volumeTrackBar.Value, usingLaunchMaximum,
+            locking ? PasswordVerifier.Create(password) : null);
         if (!SavePreferences(updated))
         {
             return;

@@ -32,6 +32,45 @@ public sealed class BehaviorTests
         Assert.Equal(new LaunchOptions(false, true, false, 0), options);
     }
 
+    [Fact]
+    public void LaunchMaximumStaysTemporaryThroughLockAndUnlock()
+    {
+        var preferences = new Preferences(Maximum: 40);
+        Preferences locked = preferences.WithVolumeLock(true, 25, true, null);
+        Assert.True(locked.Locked);
+        Assert.Equal(40, locked.Maximum);
+        Assert.Equal(preferences, locked.WithVolumeLock(false, 25, true, null));
+    }
+
+    [Fact]
+    public void OnlyLockingWithAManualSelectionUpdatesSavedMaximum()
+    {
+        var preferences = new Preferences(Maximum: 40);
+        Preferences locked = preferences.WithVolumeLock(true, 55, false, null);
+        Assert.Equal(55, locked.Maximum);
+        Assert.Equal(55, locked.WithVolumeLock(false, 20, false, null).Maximum);
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(@"C:\Tools\Quiet on the Set\QuietOnTheSetUI.exe", true)]
+    [InlineData("\"c:\\tools\\quiet on the set\\quietonthesetui.exe\"", true)]
+    [InlineData("\"C:\\Old Folder\\QuietOnTheSetUI.exe\"", false)]
+    public void StartupRegistrationMatchesOnlyTheCurrentExecutable(string? registered, bool expected)
+    {
+        Assert.Equal(expected, StartupCommand.Matches(registered, @"C:\Tools\Quiet on the Set\QuietOnTheSetUI.exe", null));
+    }
+
+    [Fact]
+    public void ManagedStartupRegistrationMatchesBothHostAndAssembly()
+    {
+        const string host = @"C:\Program Files\dotnet\dotnet.exe";
+        const string assembly = @"C:\Tools\Current\QuietOnTheSetUI.dll";
+        string command = StartupCommand.Format(host, assembly);
+        Assert.True(StartupCommand.Matches(command, host, assembly));
+        Assert.False(StartupCommand.Matches(command, host, @"C:\Tools\Old\QuietOnTheSetUI.dll"));
+    }
+
     [Theory]
     [InlineData(0.404f, 40, true)]
     [InlineData(0.4f, 40, false)]
