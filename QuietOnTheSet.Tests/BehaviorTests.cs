@@ -5,6 +5,26 @@ namespace QuietOnTheSet.Tests;
 
 public sealed class BehaviorTests
 {
+    [Fact]
+    public void AudioDiagnosticsDefaultToReadOnlyAndAllowAnExplicitCap()
+    {
+        Assert.Equal(new DiagnosticOptions("standard.jsonl", 45, null),
+            DiagnosticOptions.Parse(["--diagnose-audio", "standard.jsonl"]));
+        Assert.Equal(new DiagnosticOptions("system.jsonl", 60, 25),
+            DiagnosticOptions.Parse(["--diagnose-audio", "system.jsonl", "--seconds=60", "--cap=25"]));
+    }
+
+    [Theory]
+    [InlineData("--cap=101")]
+    [InlineData("--cap=-1")]
+    [InlineData("--seconds=0")]
+    [InlineData("--seconds=181")]
+    [InlineData("--unknown=1")]
+    public void AudioDiagnosticsRejectInvalidOptions(string option)
+    {
+        Assert.Null(DiagnosticOptions.Parse(["--diagnose-audio", "report.jsonl", option]));
+    }
+
     [Theory]
     [InlineData(21, 59, false)]
     [InlineData(22, 0, true)]

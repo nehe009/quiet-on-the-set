@@ -3,14 +3,19 @@ namespace QuietOnTheSetUI;
 internal static class Program
 {
     [STAThread]
-    private static void Main(string[] args)
+    private static int Main(string[] args)
     {
+        if (args.Length > 0 && string.Equals(args[0], DiagnosticOptions.Switch, StringComparison.OrdinalIgnoreCase))
+        {
+            return DiagnosticOptions.Parse(args) is { } diagnostic ? AudioDiagnostics.Run(diagnostic) : 2;
+        }
+
         using var instance = new Mutex(false, @"Local\QuietOnTheSetUI", out bool firstInstance);
         if (!firstInstance)
         {
             MessageBox.Show("Quiet on the Set is already running.", "Quiet on the Set",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
-            return;
+            return 0;
         }
 
         ApplicationConfiguration.Initialize();
@@ -23,5 +28,6 @@ internal static class Program
         _ = form.Handle;
         form.Start();
         Application.Run(context);
+        return 0;
     }
 }

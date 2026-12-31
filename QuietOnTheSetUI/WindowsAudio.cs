@@ -4,7 +4,11 @@ namespace QuietOnTheSetUI;
 
 internal sealed record AudioOutput(string Id, string Name);
 
-internal readonly record struct AudioReading(AudioOutput Output, float Volume, VolumeSetting? AppliedLimit);
+internal readonly record struct AudioReading(AudioOutput Output, float Volume, VolumeSetting? AppliedLimit, float VolumeBefore);
+
+internal enum AudioOperation { CreateEnumerator, FindDefault, ReadEndpointId, ActivateVolume, ReadName, ReadVolume, SetVolume, ReadBack }
+
+internal readonly record struct AudioFailure(AudioOperation Operation, int HResult, string? OutputId, float? VolumeBefore);
 
 // This adapter owns the Core Audio objects on the WinForms STA thread.
 internal sealed class WindowsAudio : IDisposable
@@ -17,17 +21,21 @@ internal sealed class WindowsAudio : IDisposable
     private static readonly PropertyKey FriendlyName = new() { FormatId = new("A45C254E-DF1C-4EFD-8020-67D146A850E0"), PropertyId = 14 };
     private IMMDeviceEnumerator? enumerator;
     private readonly EndpointNotifications notifications;
+    private readonly bool subscribeToNotifications;
     private bool notificationsRegistered;
     private IAudioEndpointVolume? endpoint;
     private AudioOutput? output;
     private long retryDeviceAfter;
 
-    public WindowsAudio()
+    public WindowsAudio(bool subscribeToNotifications = true)
     {
+        this.subscribeToNotifications = subscribeToNotifications;
         notifications = new EndpointNotifications(() => DefaultOutputChanged?.Invoke());
     }
 
     public event Action? DefaultOutputChanged;
+
+    public AudioFailure? LastFailure { get; private set; }
 
     public AudioReading? ReadVolume(Func<string, VolumeSetting?> resolveLimit)
     {
@@ -36,9 +44,13 @@ internal sealed class WindowsAudio : IDisposable
             return null;
         }
 
+        LastFailure = null;
+        AudioOperation operation = AudioOperation.CreateEnumerator;
+        string? outputId = null;
+        float? volumeBefore = null;
         try
         {
-            RefreshDevice();
+            RefreshDevice(ref operation, ref outputId);
             if (endpoint is null || output is null)
             {
                 return null;
@@ -46,34 +58,40 @@ internal sealed class WindowsAudio : IDisposable
 
             VolumeSetting? limit = resolveLimit(output.Id);
             int? maximum = limit?.Maximum;
+            operation = AudioOperation.ReadVolume;
             endpoint.GetMasterVolumeLevelScalar(out float volume);
+            volumeBefore = volume;
             if (VolumeLimit.NeedsCorrection(volume, maximum))
             {
                 Guid eventContext = Guid.Empty;
+                operation = AudioOperation.SetVolume;
                 endpoint.SetMasterVolumeLevelScalar(maximum.GetValueOrDefault() / 100f, in eventContext);
+                operation = AudioOperation.ReadBack;
                 endpoint.GetMasterVolumeLevelScalar(out volume);
             }
 
-            return new AudioReading(output, volume, limit);
+            return new AudioReading(output, volume, limit, volumeBefore.Value);
         }
-        catch (COMException)
+        catch (Exception exception) when (exception is COMException or UnauthorizedAccessException)
         {
             // The endpoint or enumerator may be stale after a disconnect or service restart.
+            LastFailure = new AudioFailure(operation, exception.HResult, outputId, volumeBefore);
             Dispose();
             retryDeviceAfter = Environment.TickCount64 + DeviceRetryIntervalMs;
             return null;
         }
     }
 
-    private void RefreshDevice()
+    private void RefreshDevice(ref AudioOperation operation, ref string? outputId)
     {
         if (enumerator is null)
         {
             enumerator = (IMMDeviceEnumerator)Activator.CreateInstance(
                 Type.GetTypeFromCLSID(EnumeratorClass, throwOnError: true)!)!;
-            notificationsRegistered = enumerator.RegisterEndpointNotificationCallback(notifications) >= 0;
+            notificationsRegistered = subscribeToNotifications && enumerator.RegisterEndpointNotificationCallback(notifications) >= 0;
         }
 
+        operation = AudioOperation.FindDefault;
         int result = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia, out var device);
         if (result == NoDefaultEndpoint)
         {
@@ -84,7 +102,9 @@ internal sealed class WindowsAudio : IDisposable
         Marshal.ThrowExceptionForHR(result);
         try
         {
+            operation = AudioOperation.ReadEndpointId;
             device.GetId(out string id);
+            outputId = id;
             if (endpoint is not null && string.Equals(id, output?.Id, StringComparison.Ordinal))
             {
                 return;
@@ -92,8 +112,10 @@ internal sealed class WindowsAudio : IDisposable
 
             ReleaseEndpoint();
             Guid interfaceId = typeof(IAudioEndpointVolume).GUID;
+            operation = AudioOperation.ActivateVolume;
             device.Activate(in interfaceId, InProcessServer, IntPtr.Zero, out object activated);
             endpoint = (IAudioEndpointVolume)activated;
+            operation = AudioOperation.ReadName;
             output = new AudioOutput(id, ReadOutputName(device));
         }
         finally
