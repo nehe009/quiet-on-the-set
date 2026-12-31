@@ -134,10 +134,16 @@ public partial class Form1 : Form
             return;
         }
 
-        if (locked && preferences.Password is { } verifier && !verifier.Matches(password))
+        if (locked && preferences.Password is { } verifier)
         {
-            ShowPasswordError("The password does not match.");
-            return;
+            bool? matches = verifier.Verify(password);
+            if (matches != true)
+            {
+                ShowPasswordError(matches is null
+                    ? "The saved password verifier is damaged. The volume limit remains locked."
+                    : "The password does not match.");
+                return;
+            }
         }
 
         bool locking = !locked;
@@ -213,11 +219,8 @@ public partial class Form1 : Form
         {
             e.Cancel = true;
             HideToTray(showNotification: true);
-            return;
         }
-
-        audioTimer.Stop();
-        notifyIcon1.Visible = false;
+        // Form disposal stops the timer and removes the icon after closing is confirmed.
     }
 
     private void ExitIfUnlocked()

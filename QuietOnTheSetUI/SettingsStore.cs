@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using System.Xml;
@@ -32,19 +33,50 @@ internal sealed class SettingsStore
             return preferences with { Maximum = Math.Clamp(preferences.Maximum, 0, 100) };
         }
 
-        string? legacyPath = Directory.Exists(directory)
-            ? Directory.EnumerateFiles(directory, "user.config", SearchOption.AllDirectories)
-                .OrderByDescending(File.GetLastWriteTimeUtc)
-                .FirstOrDefault()
-            : null;
-        if (legacyPath is null)
+        if (!Directory.Exists(directory))
         {
             return new Preferences();
         }
 
-        var legacy = XDocument.Load(legacyPath).Root?.Element("userSettings")
-            ?.Element("QuietOnTheSetUI.Properties.Settings");
-        string? Read(string name) => legacy?.Elements("setting")
+        foreach (string path in Directory.EnumerateFiles(directory, "user.config", SearchOption.AllDirectories)
+                     .OrderByDescending(File.GetLastWriteTimeUtc))
+        {
+            XElement? legacy;
+            try
+            {
+                legacy = XDocument.Load(path).Element("configuration")?.Element("userSettings")
+                    ?.Element("QuietOnTheSetUI.Properties.Settings");
+            }
+            catch (Exception exception) when (IsSettingsError(exception))
+            {
+                Trace.TraceWarning("Skipped an unreadable legacy settings file: {0}", exception.Message);
+                continue;
+            }
+
+            if (legacy is null || !legacy.Elements("setting").Any())
+            {
+                continue;
+            }
+
+            var migrated = ReadLegacyPreferences(legacy);
+            try
+            {
+                Save(migrated, overwrite: false);
+            }
+            catch (Exception exception) when (IsSettingsError(exception))
+            {
+                Trace.TraceWarning("Could not persist migrated preferences: {0}", exception.Message);
+            }
+
+            return migrated;
+        }
+
+        return new Preferences();
+    }
+
+    private static Preferences ReadLegacyPreferences(XElement legacy)
+    {
+        string? Read(string name) => legacy.Elements("setting")
             .FirstOrDefault(setting => (string?)setting.Attribute("name") == name)?.Element("value")?.Value;
         bool ReadBoolean(string name) => bool.TryParse(Read(name), out bool value) && value;
 
@@ -52,20 +84,20 @@ internal sealed class SettingsStore
             ? Math.Clamp(value, 0, 100)
             : 100;
         bool locked = ReadBoolean("IsLocked");
-        var migrated = new Preferences(maximum, locked, ReadBoolean("StartMinimized"),
+        return new Preferences(maximum, locked, ReadBoolean("StartMinimized"),
             ReadBoolean("HideNotifications"), locked ? PasswordVerifier.Create(Read("UnlockCode") ?? "") : null);
-        Save(migrated);
-        return migrated;
     }
 
-    public void Save(Preferences preferences)
+    public void Save(Preferences preferences) => Save(preferences, overwrite: true);
+
+    private void Save(Preferences preferences, bool overwrite)
     {
         Directory.CreateDirectory(directory);
         string temporaryPath = SettingsPath + $".{Guid.NewGuid():N}.tmp";
         try
         {
             File.WriteAllText(temporaryPath, JsonSerializer.Serialize(preferences));
-            File.Move(temporaryPath, SettingsPath, overwrite: true);
+            File.Move(temporaryPath, SettingsPath, overwrite);
         }
         finally
         {
