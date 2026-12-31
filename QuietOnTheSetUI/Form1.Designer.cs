@@ -51,6 +51,8 @@
             this.footerLabel = new System.Windows.Forms.Label();
             this.checkBox2 = new System.Windows.Forms.CheckBox();
             this.checkBox3 = new System.Windows.Forms.CheckBox();
+            this.outputStatusLabel = new System.Windows.Forms.Label();
+            this.configureOutputButton = new System.Windows.Forms.Button();
             ((System.ComponentModel.ISupportInitialize)(this.volumeTrackBar)).BeginInit();
             this.panel1.SuspendLayout();
             this.panel2.SuspendLayout();
@@ -62,7 +64,7 @@
             this.volumeTrackBar.Location = new System.Drawing.Point(31, 59);
             this.volumeTrackBar.Margin = new System.Windows.Forms.Padding(6);
             this.volumeTrackBar.Maximum = 100;
-            this.volumeTrackBar.AccessibleName = "Maximum volume";
+            this.volumeTrackBar.AccessibleName = "General maximum volume";
             this.volumeTrackBar.Name = "volumeTrackBar";
             this.volumeTrackBar.Size = new System.Drawing.Size(1320, 80);
             this.volumeTrackBar.TabIndex = 0;
@@ -164,7 +166,7 @@
             this.label3.Name = "label3";
             this.label3.Size = new System.Drawing.Size(1402, 70);
             this.label3.TabIndex = 9;
-            this.label3.Text = "Slide this to pick the maximum volume";
+            this.label3.Text = "General volume limit";
             this.label3.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             // 
             // label4
@@ -211,7 +213,7 @@
             this.label5.Name = "label5";
             this.label5.Size = new System.Drawing.Size(343, 46);
             this.label5.TabIndex = 10;
-            this.label5.Text = "Max Volume";
+            this.label5.Text = "General Limit";
             this.label5.TextAlign = System.Drawing.ContentAlignment.TopCenter;
             // 
             // maxVolumeLabel
@@ -288,12 +290,27 @@
             this.checkBox3.Text = "Hide Notifications";
             this.checkBox3.UseVisualStyleBackColor = true;
             this.checkBox3.CheckedChanged += new System.EventHandler(this.CheckBox3_CheckedChanged);
+            // outputStatusLabel
+            this.outputStatusLabel.AutoEllipsis = true;
+            this.outputStatusLabel.Location = new System.Drawing.Point(31, 349);
+            this.outputStatusLabel.Size = new System.Drawing.Size(945, 58);
+            this.outputStatusLabel.Text = "No audio output";
+            this.outputStatusLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            // configureOutputButton
+            this.configureOutputButton.Location = new System.Drawing.Point(983, 349);
+            this.configureOutputButton.Size = new System.Drawing.Size(368, 58);
+            this.configureOutputButton.TabIndex = 1;
+            this.configureOutputButton.Text = "Configure Output Limit…";
+            this.configureOutputButton.UseVisualStyleBackColor = true;
+            this.configureOutputButton.Click += new System.EventHandler(this.ConfigureOutputButton_Click);
             // 
             // Form1
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(11F, 24F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(1399, 772);
+            this.Controls.Add(this.outputStatusLabel);
+            this.Controls.Add(this.configureOutputButton);
             this.Controls.Add(this.checkBox3);
             this.Controls.Add(this.checkBox2);
             this.Controls.Add(this.footerLabel);
@@ -326,6 +343,8 @@
         #endregion
 
         private System.Windows.Forms.TrackBar volumeTrackBar;
+        private System.Windows.Forms.Label outputStatusLabel;
+        private System.Windows.Forms.Button configureOutputButton;
         private System.Windows.Forms.Button lockButton;
         private System.Windows.Forms.TextBox passwordTextBox;
         private System.Windows.Forms.TextBox confirmPasswordTextBox;

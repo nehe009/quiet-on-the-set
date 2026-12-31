@@ -11,7 +11,8 @@ internal sealed record Preferences(
     bool Locked = false,
     bool StartMinimized = false,
     bool HideNotifications = false,
-    PasswordVerifier? Password = null)
+    PasswordVerifier? Password = null,
+    Dictionary<string, int>? DeviceMaximums = null)
 {
     public Preferences WithVolumeLock(bool locked, int selectedMaximum, bool temporaryMaximum, PasswordVerifier? password) =>
         this with
@@ -20,6 +21,38 @@ internal sealed record Preferences(
             Maximum = locked && !temporaryMaximum ? selectedMaximum : Maximum,
             Password = locked ? password : null
         };
+
+    public int? GetDeviceMaximum(string? deviceId) =>
+        deviceId is not null && DeviceMaximums is not null && DeviceMaximums.TryGetValue(deviceId, out int maximum)
+            ? Math.Clamp(maximum, 0, 100)
+            : null;
+
+    public VolumeSetting ResolveLimit(string? deviceId, int generalMaximum, bool temporaryMaximum)
+    {
+        if (temporaryMaximum)
+        {
+            return new VolumeSetting(generalMaximum, LimitSource.Session);
+        }
+
+        return GetDeviceMaximum(deviceId) is int deviceMaximum
+            ? new VolumeSetting(deviceMaximum, LimitSource.Device)
+            : new VolumeSetting(generalMaximum, LimitSource.General);
+    }
+
+    public Preferences WithDeviceMaximum(string deviceId, int? maximum)
+    {
+        var limits = DeviceMaximums is null ? new Dictionary<string, int>() : new Dictionary<string, int>(DeviceMaximums);
+        if (maximum is int value)
+        {
+            limits[deviceId] = Math.Clamp(value, 0, 100);
+        }
+        else
+        {
+            limits.Remove(deviceId);
+        }
+
+        return this with { DeviceMaximums = limits.Count == 0 ? null : limits };
+    }
 }
 
 internal sealed class SettingsStore

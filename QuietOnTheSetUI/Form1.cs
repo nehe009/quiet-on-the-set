@@ -9,13 +9,17 @@ public partial class Form1 : Form
     private readonly WindowsAudio audio;
     private readonly System.Windows.Forms.Timer audioTimer;
     private readonly ContextMenuStrip trayMenu;
+    private readonly ToolStripLabel trayOutput;
+    private readonly ToolStripLabel trayStatus;
     private readonly ToolStripMenuItem trayLock;
     private readonly ToolStripMenuItem trayExit;
     private readonly Icon unlockedIcon;
     private readonly Icon lockedIcon;
     private readonly bool startHidden;
     private readonly bool quietForSession;
+    private readonly Func<string, VolumeSetting?> resolveActiveLimit;
     private Preferences preferences;
+    private AudioOutput? activeOutput;
     private bool locked;
     private bool usingLaunchMaximum;
     private bool startAutomatically;
@@ -28,6 +32,7 @@ public partial class Form1 : Form
         InitializeComponent();
         this.settingsStore = settingsStore;
         this.audio = audio;
+        resolveActiveLimit = ResolveActiveLimit;
         preferences = LoadPreferences();
         locked = preferences.Locked || options.Lock;
         startHidden = preferences.StartMinimized || options.Minimize;
@@ -45,6 +50,9 @@ public partial class Form1 : Form
         unlockedIcon = LoadIcon("CircleNote");
         lockedIcon = LoadIcon("CircleCrossNote");
         trayMenu = new ContextMenuStrip(components!);
+        trayOutput = new ToolStripLabel();
+        trayStatus = new ToolStripLabel();
+        trayMenu.Items.AddRange([trayOutput, trayStatus, new ToolStripSeparator()]);
         trayMenu.Items.Add("Show", null, (_, _) => ShowFromTray());
         trayLock = new ToolStripMenuItem("Lock", null, (_, _) => ToggleLock());
         trayExit = new ToolStripMenuItem("Exit", null, (_, _) => ExitIfUnlocked());
@@ -124,14 +132,60 @@ public partial class Form1 : Form
 
     private void RefreshVolume()
     {
-        float? volume = audio.ReadVolume(locked ? volumeTrackBar.Value : null);
-        string displayed = volume is float level ? $"{level:P0}" : "—";
+        AudioReading? reading = audio.ReadVolume(resolveActiveLimit);
+        activeOutput = reading?.Output;
+        string displayed = reading is { } sample ? $"{sample.Volume:P0}" : "—";
         if (currentVolumeLabel.Text != displayed)
         {
             currentVolumeLabel.Text = displayed;
         }
 
-        label4.Text = volume.HasValue ? "Current Volume" : "No audio output";
+        bool hasOutput = activeOutput is not null;
+        label4.Text = hasOutput ? "Current Volume" : "No audio output";
+        configureOutputButton.Enabled = hasOutput && !locked;
+
+        string outputName = activeOutput?.Name ?? "No audio output";
+        VolumeSetting selected = preferences.ResolveLimit(activeOutput?.Id, volumeTrackBar.Value, usingLaunchMaximum);
+        outputStatusLabel.Text = hasOutput ? $"{DescribeLimit(selected)} · {outputName}" : outputName;
+
+        trayOutput.Text = ShortenStatus(outputName, 75);
+        trayStatus.Text = reading?.AppliedLimit is { } limit
+            ? $"Locked · {DescribeLimit(limit)}"
+            : locked ? "Locked" : "Unlocked";
+        notifyIcon1.Text = ShortenStatus($"{trayStatus.Text} · {outputName}", 63);
+    }
+
+    private static string ShortenStatus(string text, int maximumLength)
+    {
+        int length = maximumLength - 1;
+        return text.Length <= maximumLength ? text
+            : text[..(char.IsHighSurrogate(text[length - 1]) ? length - 1 : length)] + "…";
+    }
+
+    private VolumeSetting? ResolveActiveLimit(string deviceId) =>
+        locked ? preferences.ResolveLimit(deviceId, volumeTrackBar.Value, usingLaunchMaximum) : null;
+
+    private static string DescribeLimit(VolumeSetting limit) => limit.Source switch
+    {
+        LimitSource.Device => $"Device limit {limit.Maximum}%",
+        LimitSource.Session => $"Session limit {limit.Maximum}%",
+        _ => $"General limit {limit.Maximum}%"
+    };
+
+    private void ConfigureOutputButton_Click(object? sender, EventArgs e)
+    {
+        RefreshVolume();
+        if (locked || activeOutput is not { } output)
+        {
+            return;
+        }
+
+        using var dialog = new DeviceLimitDialog(output.Name, volumeTrackBar.Value, preferences.GetDeviceMaximum(output.Id));
+        if (dialog.ShowDialog(this) == DialogResult.OK && !locked &&
+            SavePreferences(preferences.WithDeviceMaximum(output.Id, dialog.DeviceMaximum)))
+        {
+            RefreshVolume();
+        }
     }
 
     private void QueueAudioRefresh()
@@ -203,7 +257,6 @@ public partial class Form1 : Form
         checkBox3.Checked = preferences.HideNotifications;
         Icon = locked ? lockedIcon : unlockedIcon;
         notifyIcon1.Icon = Icon;
-        notifyIcon1.Text = locked ? $"Maximum volume locked at {volumeTrackBar.Value}%" : Text;
         UpdateLockButton();
         rendering = false;
     }
@@ -214,9 +267,7 @@ public partial class Form1 : Form
         Hide();
         if (showNotification && !quietForSession && !preferences.HideNotifications)
         {
-            notifyIcon1.BalloonTipText = locked
-                ? $"Maximum volume locked at {volumeTrackBar.Value}%."
-                : "No maximum volume is currently set.";
+            notifyIcon1.BalloonTipText = $"{trayStatus.Text}\n{trayOutput.Text}";
             notifyIcon1.ShowBalloonTip(1000);
         }
     }

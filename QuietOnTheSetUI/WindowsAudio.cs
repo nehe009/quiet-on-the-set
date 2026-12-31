@@ -2,18 +2,24 @@ using System.Runtime.InteropServices;
 
 namespace QuietOnTheSetUI;
 
+internal sealed record AudioOutput(string Id, string Name);
+
+internal readonly record struct AudioReading(AudioOutput Output, float Volume, VolumeSetting? AppliedLimit);
+
 // This adapter owns the Core Audio objects on the WinForms STA thread.
 internal sealed class WindowsAudio : IDisposable
 {
     private const int DeviceRetryIntervalMs = 500;
     private const int NoDefaultEndpoint = unchecked((int)0x80070490);
     private const uint InProcessServer = 1;
+    private const ushort WideStringPropertyType = 31;
     private static readonly Guid EnumeratorClass = new("BCDE0395-E52F-467C-8E3D-C4579291692E");
+    private static readonly PropertyKey FriendlyName = new() { FormatId = new("A45C254E-DF1C-4EFD-8020-67D146A850E0"), PropertyId = 14 };
     private IMMDeviceEnumerator? enumerator;
     private readonly EndpointNotifications notifications;
     private bool notificationsRegistered;
     private IAudioEndpointVolume? endpoint;
-    private string? deviceId;
+    private AudioOutput? output;
     private long retryDeviceAfter;
 
     public WindowsAudio()
@@ -23,7 +29,7 @@ internal sealed class WindowsAudio : IDisposable
 
     public event Action? DefaultOutputChanged;
 
-    public float? ReadVolume(int? maximum)
+    public AudioReading? ReadVolume(Func<string, VolumeSetting?> resolveLimit)
     {
         if (Environment.TickCount64 < retryDeviceAfter)
         {
@@ -33,11 +39,13 @@ internal sealed class WindowsAudio : IDisposable
         try
         {
             RefreshDevice();
-            if (endpoint is null)
+            if (endpoint is null || output is null)
             {
                 return null;
             }
 
+            VolumeSetting? limit = resolveLimit(output.Id);
+            int? maximum = limit?.Maximum;
             endpoint.GetMasterVolumeLevelScalar(out float volume);
             if (VolumeLimit.NeedsCorrection(volume, maximum))
             {
@@ -46,7 +54,7 @@ internal sealed class WindowsAudio : IDisposable
                 endpoint.GetMasterVolumeLevelScalar(out volume);
             }
 
-            return volume;
+            return new AudioReading(output, volume, limit);
         }
         catch (COMException)
         {
@@ -77,7 +85,7 @@ internal sealed class WindowsAudio : IDisposable
         try
         {
             device.GetId(out string id);
-            if (endpoint is not null && string.Equals(id, deviceId, StringComparison.Ordinal))
+            if (endpoint is not null && string.Equals(id, output?.Id, StringComparison.Ordinal))
             {
                 return;
             }
@@ -86,11 +94,46 @@ internal sealed class WindowsAudio : IDisposable
             Guid interfaceId = typeof(IAudioEndpointVolume).GUID;
             device.Activate(in interfaceId, InProcessServer, IntPtr.Zero, out object activated);
             endpoint = (IAudioEndpointVolume)activated;
-            deviceId = id;
+            output = new AudioOutput(id, ReadOutputName(device));
         }
         finally
         {
             Marshal.ReleaseComObject(device);
+        }
+    }
+
+    private static string ReadOutputName(IMMDevice device)
+    {
+        const string fallback = "Default audio output";
+        if (device.OpenPropertyStore(0, out var properties) < 0)
+        {
+            return fallback;
+        }
+
+        try
+        {
+            int result = properties.GetValue(in FriendlyName, out var value);
+            try
+            {
+                if (result >= 0 && (ushort)value.TypeAndReserved == WideStringPropertyType && value.Pointer != IntPtr.Zero)
+                {
+                    var name = Marshal.PtrToStringUni(value.Pointer)?.Trim();
+                    if (!string.IsNullOrEmpty(name))
+                    {
+                        return name;
+                    }
+                }
+
+                return fallback;
+            }
+            finally
+            {
+                PropVariantClear(ref value);
+            }
+        }
+        finally
+        {
+            Marshal.ReleaseComObject(properties);
         }
     }
 
@@ -102,7 +145,7 @@ internal sealed class WindowsAudio : IDisposable
             endpoint = null;
         }
 
-        deviceId = null;
+        output = null;
     }
 
     public void Dispose()
@@ -148,6 +191,18 @@ internal sealed class WindowsAudio : IDisposable
         public uint PropertyId;
     }
 
+    // PROPVARIANT has an 8-byte header followed by a union large enough for a count and pointer.
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PropertyValue
+    {
+        public ulong TypeAndReserved;
+        public IntPtr Pointer;
+        public IntPtr UnionPadding;
+    }
+
+    [DllImport("ole32.dll", ExactSpelling = true)]
+    private static extern int PropVariantClear(ref PropertyValue value);
+
     [ComImport, Guid("7991EEC9-7E89-4D85-8390-6C703CEC60C0"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IMMNotificationClient
     {
@@ -181,8 +236,20 @@ internal sealed class WindowsAudio : IDisposable
     {
         void Activate(in Guid interfaceId, uint classContext, IntPtr parameters,
             [MarshalAs(UnmanagedType.IUnknown)] out object activated);
-        void OpenPropertyStore(uint access, out IntPtr properties);
+        [PreserveSig]
+        int OpenPropertyStore(uint access, out IPropertyStore properties);
+
         void GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
+    }
+
+    [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IPropertyStore
+    {
+        void GetCount(out uint count);
+        void GetAt(uint index, out PropertyKey key);
+
+        [PreserveSig]
+        int GetValue(in PropertyKey key, out PropertyValue value);
     }
 
     [ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

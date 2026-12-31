@@ -2,7 +2,7 @@
 ; SEE THE DOCUMENTATION FOR DETAILS ON CREATING INNO SETUP SCRIPT FILES!
 
 #define MyAppName "Quiet on the Set"
-#define MyAppVersion "2.0.0"
+#define MyAppVersion "2.1.0"
 #define MyAppPublisher "Quiet on the Set contributors"
 #define MyAppURL "https://github.com/RenOfHeavens/quiet-on-the-set"
 #define MyAppExeName "QuietOnTheSetUI.exe"

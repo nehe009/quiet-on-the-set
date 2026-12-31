@@ -13,6 +13,12 @@ The release target is Windows 10 (22H2) and Windows 11 on x64. The self-containe
 
 The app corrects volume changes after Windows applies them. The limit applies while the app is running. A password controls unlocking from the app and is stored as a salted verifier. New preferences are saved in `%LOCALAPPDATA%\QuietOnTheSetUI\settings.json`. On first launch, the app imports compatible legacy preferences from that folder when available. The legacy configuration file is retained.
 
+### Output limits and tray status
+
+Select **Configure Output Limit…** while unlocked to save a separate maximum for the output shown in the dialog. Clear **Use a separate limit for this output** and save to restore the general limit for that output. Windows can distinguish two outputs that have the same display name. A saved limit follows the Windows output that was selected when the dialog opened.
+
+When locked, the app applies the active output's saved limit or falls back to the general slider limit. A temporary `maxvol` overrides both until you move the general slider. Hover over the tray icon or open its menu to see the active output, lock state, and applied limit. If Windows has no default multimedia output, the tray shows **No audio output**.
+
 ### Command-line arguments
 
 Options apply to the current launch. The same options may be written bare or prefixed with `-`, `--` or `/`.
@@ -44,6 +50,7 @@ For release validation, run the published app on Windows 10 and Windows 11 and c
 
 - Reduces a volume above the limit on lock and after later changes, while leaving lower volumes alone.
 - Follows a change of default output and recovers after unplugging or reconnecting the only output.
+- Applies different limits when switching between two saved outputs, falls back to the general limit on an unconfigured output, and updates the tray status at each switch.
 - Starts in the tray with `min`, preserves the saved lock state, and applies a temporary cap with `lock maxvol=40`.
 - Restores the saved maximum after unlocking a temporary cap and restarting without arguments.
 - Updates the displayed level after a correction, restores the window from the tray, and exits after unlocking.

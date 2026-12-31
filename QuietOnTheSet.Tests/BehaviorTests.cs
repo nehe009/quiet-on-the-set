@@ -51,6 +51,41 @@ public sealed class BehaviorTests
         Assert.Equal(55, locked.WithVolumeLock(false, 20, false, null).Maximum);
     }
 
+    [Fact]
+    public void SavedLimitsFollowTheOutputAndFallBackToTheGeneralOrSessionLimit()
+    {
+        var preferences = new Preferences(Maximum: 50)
+            .WithDeviceMaximum("headphones", 25)
+            .WithDeviceMaximum("speakers", 40);
+
+        Assert.Equal(new VolumeSetting(25, LimitSource.Device), preferences.ResolveLimit("headphones", 50, false));
+        Assert.Equal(new VolumeSetting(40, LimitSource.Device), preferences.ResolveLimit("speakers", 50, false));
+        Assert.Equal(new VolumeSetting(50, LimitSource.General), preferences.ResolveLimit("headset", 50, false));
+        Assert.Equal(new VolumeSetting(50, LimitSource.General), preferences.ResolveLimit(null, 50, false));
+        Assert.Equal(new VolumeSetting(15, LimitSource.Session), preferences.ResolveLimit("headphones", 15, true));
+    }
+
+    [Fact]
+    public void DeviceLimitsSurviveRestartAndRemovingOnePreservesTheOthers()
+    {
+        using var directory = new TemporarySettingsDirectory();
+        File.WriteAllText(Path.Combine(directory.Path, "settings.json"), """{"Maximum":55,"Locked":true}""");
+        var store = new SettingsStore(directory.Path);
+        Preferences previous = store.Load();
+        Assert.Equal(new VolumeSetting(55, LimitSource.General), previous.ResolveLimit("speakers", previous.Maximum, false));
+
+        store.Save(previous.WithDeviceMaximum("headphones", 0).WithDeviceMaximum("speakers", 35));
+        Preferences configured = store.Load();
+        Assert.Equal(0, configured.GetDeviceMaximum("headphones"));
+        Assert.True(configured.Locked);
+
+        store.Save(configured.WithDeviceMaximum("headphones", null));
+        Preferences removed = store.Load();
+        Assert.Equal(new VolumeSetting(55, LimitSource.General), removed.ResolveLimit("headphones", removed.Maximum, false));
+        Assert.Equal(35, removed.GetDeviceMaximum("speakers"));
+        Assert.Equal(0, configured.GetDeviceMaximum("headphones"));
+    }
+
     [Theory]
     [InlineData(null, false)]
     [InlineData(@"C:\Tools\Quiet on the Set\QuietOnTheSetUI.exe", true)]
