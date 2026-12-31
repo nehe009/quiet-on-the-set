@@ -12,7 +12,9 @@ internal sealed record Preferences(
     bool StartMinimized = false,
     bool HideNotifications = false,
     PasswordVerifier? Password = null,
-    Dictionary<string, int>? DeviceMaximums = null)
+    Dictionary<string, int>? DeviceMaximums = null,
+    bool HideTrayIcon = false,
+    DailySchedule? Schedule = null)
 {
     public Preferences WithVolumeLock(bool locked, int selectedMaximum, bool temporaryMaximum, PasswordVerifier? password) =>
         this with
@@ -27,16 +29,15 @@ internal sealed record Preferences(
             ? Math.Clamp(maximum, 0, 100)
             : null;
 
-    public VolumeSetting ResolveLimit(string? deviceId, int generalMaximum, bool temporaryMaximum)
+    public VolumeSetting ResolveLimit(string? deviceId, int generalMaximum, bool temporaryMaximum, TimeOnly? localTime = null)
     {
-        if (temporaryMaximum)
-        {
-            return new VolumeSetting(generalMaximum, LimitSource.Session);
-        }
+        var limit = temporaryMaximum
+            ? new VolumeSetting(generalMaximum, LimitSource.Session)
+            : GetDeviceMaximum(deviceId) is int deviceMaximum
+                ? new VolumeSetting(deviceMaximum, LimitSource.Device)
+                : new VolumeSetting(generalMaximum, LimitSource.General);
 
-        return GetDeviceMaximum(deviceId) is int deviceMaximum
-            ? new VolumeSetting(deviceMaximum, LimitSource.Device)
-            : new VolumeSetting(generalMaximum, LimitSource.General);
+        return Schedule is not null && localTime is { } time ? Schedule.Apply(limit, time) : limit;
     }
 
     public Preferences WithDeviceMaximum(string deviceId, int? maximum)

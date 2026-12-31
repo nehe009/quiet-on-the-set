@@ -1,8 +1,8 @@
 namespace QuietOnTheSetUI;
 
-internal enum LimitSource { General, Device, Session }
+internal enum LimitSource { General, Device, Session, Schedule }
 
-internal readonly record struct VolumeSetting(int Maximum, LimitSource Source);
+internal readonly record struct VolumeSetting(int Maximum, LimitSource Source, DayPart? Period = null);
 
 internal static class VolumeLimit
 {

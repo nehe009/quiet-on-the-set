@@ -20,6 +20,7 @@ public partial class Form1 : Form
     private readonly Func<string, VolumeSetting?> resolveActiveLimit;
     private Preferences preferences;
     private AudioOutput? activeOutput;
+    private RestoreHotkey? restoreHotkey;
     private bool locked;
     private bool usingLaunchMaximum;
     private bool startAutomatically;
@@ -53,7 +54,7 @@ public partial class Form1 : Form
         trayOutput = new ToolStripLabel();
         trayStatus = new ToolStripLabel();
         trayMenu.Items.AddRange([trayOutput, trayStatus, new ToolStripSeparator()]);
-        trayMenu.Items.Add("Show", null, (_, _) => ShowFromTray());
+        trayMenu.Items.Add("Show", null, (_, _) => ShowWindow());
         trayLock = new ToolStripMenuItem("Lock", null, (_, _) => ToggleLock());
         trayExit = new ToolStripMenuItem("Exit", null, (_, _) => ExitIfUnlocked());
         trayMenu.Items.AddRange([trayLock, trayExit]);
@@ -76,7 +77,7 @@ public partial class Form1 : Form
         {
             if (WindowState == FormWindowState.Minimized && Visible)
             {
-                HideToTray(showNotification: true);
+                HideWindow(showNotification: true);
             }
         };
 
@@ -87,12 +88,18 @@ public partial class Form1 : Form
 
     internal void Start()
     {
+        if (preferences.HideTrayIcon)
+        {
+            restoreHotkey = RestoreHotkey.TryRegister(ShowWindow);
+            RenderState();
+        }
+
         audio.DefaultOutputChanged += QueueAudioRefresh;
         RefreshVolume();
         audioTimer.Start();
         if (startHidden)
         {
-            HideToTray(showNotification: false);
+            HideWindow(showNotification: false);
         }
         else
         {
@@ -145,7 +152,7 @@ public partial class Form1 : Form
         configureOutputButton.Enabled = hasOutput && !locked;
 
         string outputName = activeOutput?.Name ?? "No audio output";
-        VolumeSetting selected = preferences.ResolveLimit(activeOutput?.Id, volumeTrackBar.Value, usingLaunchMaximum);
+        VolumeSetting selected = reading?.AppliedLimit ?? ResolveSelectedLimit(activeOutput?.Id);
         outputStatusLabel.Text = hasOutput ? $"{DescribeLimit(selected)} · {outputName}" : outputName;
 
         trayOutput.Text = ShortenStatus(outputName, 75);
@@ -163,14 +170,33 @@ public partial class Form1 : Form
     }
 
     private VolumeSetting? ResolveActiveLimit(string deviceId) =>
-        locked ? preferences.ResolveLimit(deviceId, volumeTrackBar.Value, usingLaunchMaximum) : null;
+        locked ? ResolveSelectedLimit(deviceId) : null;
+
+    private VolumeSetting ResolveSelectedLimit(string? deviceId) => preferences.ResolveLimit(deviceId,
+        volumeTrackBar.Value, usingLaunchMaximum, TimeOnly.FromDateTime(DateTime.Now));
 
     private static string DescribeLimit(VolumeSetting limit) => limit.Source switch
     {
         LimitSource.Device => $"Device limit {limit.Maximum}%",
         LimitSource.Session => $"Session limit {limit.Maximum}%",
+        LimitSource.Schedule => $"{limit.Period} limit {limit.Maximum}%",
         _ => $"General limit {limit.Maximum}%"
     };
+
+    private void ScheduleButton_Click(object? sender, EventArgs e)
+    {
+        if (locked)
+        {
+            return;
+        }
+
+        using var dialog = new ScheduleDialog(preferences.Schedule);
+        if (dialog.ShowDialog(this) == DialogResult.OK && !locked &&
+            SavePreferences(preferences with { Schedule = dialog.Schedule }))
+        {
+            RefreshVolume();
+        }
+    }
 
     private void ConfigureOutputButton_Click(object? sender, EventArgs e)
     {
@@ -252,6 +278,12 @@ public partial class Form1 : Form
         checkBox1.Enabled = canChangePreferences && startupSettingAvailable;
         checkBox2.Enabled = canChangePreferences;
         checkBox3.Enabled = canChangePreferences;
+        hideTrayIconCheckBox.Enabled = canChangePreferences;
+        hideTrayIconCheckBox.Checked = restoreHotkey is not null;
+        restoreShortcutLabel.Text = preferences.HideTrayIcon && restoreHotkey is null
+            ? "Shortcut unavailable"
+            : RestoreHotkey.Shortcut;
+        scheduleButton.Enabled = !locked;
         checkBox1.Checked = startAutomatically;
         checkBox2.Checked = preferences.StartMinimized;
         checkBox3.Checked = preferences.HideNotifications;
@@ -261,18 +293,18 @@ public partial class Form1 : Form
         rendering = false;
     }
 
-    private void HideToTray(bool showNotification)
+    private void HideWindow(bool showNotification)
     {
-        notifyIcon1.Visible = true;
+        notifyIcon1.Visible = restoreHotkey is null;
         Hide();
-        if (showNotification && !quietForSession && !preferences.HideNotifications)
+        if (notifyIcon1.Visible && showNotification && !quietForSession && !preferences.HideNotifications)
         {
             notifyIcon1.BalloonTipText = $"{trayStatus.Text}\n{trayOutput.Text}";
             notifyIcon1.ShowBalloonTip(1000);
         }
     }
 
-    private void ShowFromTray()
+    private void ShowWindow()
     {
         WindowState = FormWindowState.Normal;
         Show();
@@ -285,7 +317,7 @@ public partial class Form1 : Form
         if (e.CloseReason == CloseReason.UserClosing && !exiting)
         {
             e.Cancel = true;
-            HideToTray(showNotification: true);
+            HideWindow(showNotification: true);
         }
         // Form disposal stops the timer and removes the icon after closing is confirmed.
     }
@@ -319,7 +351,7 @@ public partial class Form1 : Form
 
     private void LockButton_Click(object? sender, EventArgs e) => ToggleLock();
     private void ExitButton_Click(object? sender, EventArgs e) => ExitIfUnlocked();
-    private void NotifyIcon1_MouseDoubleClick(object? sender, MouseEventArgs e) => ShowFromTray();
+    private void NotifyIcon1_MouseDoubleClick(object? sender, MouseEventArgs e) => ShowWindow();
     private void PasswordTextBox_TextChanged(object? sender, EventArgs e) => UpdateLockButton();
     private void ConfirmPasswordTextBox_TextChanged(object? sender, EventArgs e) => UpdateLockButton();
 
@@ -363,6 +395,43 @@ public partial class Form1 : Form
         {
             RenderState();
         }
+    }
+
+    private void HideTrayIconCheckBox_CheckedChanged(object? sender, EventArgs e)
+    {
+        if (rendering)
+        {
+            return;
+        }
+
+        bool hideIcon = hideTrayIconCheckBox.Checked;
+        if (hideIcon)
+        {
+            RestoreHotkey? candidate = RestoreHotkey.TryRegister(ShowWindow);
+            if (candidate is null)
+            {
+                RenderState();
+                MessageBox.Show(this, $"{RestoreHotkey.Shortcut} is unavailable. The tray icon will stay enabled.",
+                    Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (SavePreferences(preferences with { HideTrayIcon = true }))
+            {
+                restoreHotkey = candidate;
+            }
+            else
+            {
+                candidate.Dispose();
+            }
+        }
+        else if (SavePreferences(preferences with { HideTrayIcon = false }))
+        {
+            restoreHotkey?.Dispose();
+            restoreHotkey = null;
+        }
+
+        RenderState();
     }
 
     private static bool IsRegistryError(Exception exception) =>

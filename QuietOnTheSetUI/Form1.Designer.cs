@@ -15,6 +15,7 @@
         {
             if (disposing && (components != null))
             {
+                restoreHotkey?.Dispose();
                 components.Dispose();
                 unlockedIcon?.Dispose();
                 lockedIcon?.Dispose();
@@ -53,6 +54,9 @@
             this.checkBox3 = new System.Windows.Forms.CheckBox();
             this.outputStatusLabel = new System.Windows.Forms.Label();
             this.configureOutputButton = new System.Windows.Forms.Button();
+            this.scheduleButton = new System.Windows.Forms.Button();
+            this.hideTrayIconCheckBox = new System.Windows.Forms.CheckBox();
+            this.restoreShortcutLabel = new System.Windows.Forms.Label();
             ((System.ComponentModel.ISupportInitialize)(this.volumeTrackBar)).BeginInit();
             this.panel1.SuspendLayout();
             this.panel2.SuspendLayout();
@@ -293,7 +297,7 @@
             // outputStatusLabel
             this.outputStatusLabel.AutoEllipsis = true;
             this.outputStatusLabel.Location = new System.Drawing.Point(31, 349);
-            this.outputStatusLabel.Size = new System.Drawing.Size(945, 58);
+            this.outputStatusLabel.Size = new System.Drawing.Size(683, 58);
             this.outputStatusLabel.Text = "No audio output";
             this.outputStatusLabel.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             // configureOutputButton
@@ -303,12 +307,33 @@
             this.configureOutputButton.Text = "Configure Output Limit…";
             this.configureOutputButton.UseVisualStyleBackColor = true;
             this.configureOutputButton.Click += new System.EventHandler(this.ConfigureOutputButton_Click);
+            // scheduleButton
+            this.scheduleButton.Location = new System.Drawing.Point(728, 349);
+            this.scheduleButton.Size = new System.Drawing.Size(241, 58);
+            this.scheduleButton.TabIndex = 18;
+            this.scheduleButton.Text = "Volume Schedule…";
+            this.scheduleButton.UseVisualStyleBackColor = true;
+            this.scheduleButton.Click += new System.EventHandler(this.ScheduleButton_Click);
+            // hideTrayIconCheckBox
+            this.hideTrayIconCheckBox.AutoSize = true;
+            this.hideTrayIconCheckBox.Font = this.checkBox3.Font;
+            this.hideTrayIconCheckBox.Location = new System.Drawing.Point(1043, 642);
+            this.hideTrayIconCheckBox.TabIndex = 19;
+            this.hideTrayIconCheckBox.Text = "Hide Tray Icon";
+            this.hideTrayIconCheckBox.UseVisualStyleBackColor = true;
+            this.hideTrayIconCheckBox.CheckedChanged += new System.EventHandler(this.HideTrayIconCheckBox_CheckedChanged);
+            // restoreShortcutLabel
+            this.restoreShortcutLabel.AutoSize = true;
+            this.restoreShortcutLabel.Location = new System.Drawing.Point(1074, 690);
             // 
             // Form1
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(11F, 24F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(1399, 772);
+            this.Controls.Add(this.scheduleButton);
+            this.Controls.Add(this.hideTrayIconCheckBox);
+            this.Controls.Add(this.restoreShortcutLabel);
             this.Controls.Add(this.outputStatusLabel);
             this.Controls.Add(this.configureOutputButton);
             this.Controls.Add(this.checkBox3);
@@ -345,6 +370,9 @@
         private System.Windows.Forms.TrackBar volumeTrackBar;
         private System.Windows.Forms.Label outputStatusLabel;
         private System.Windows.Forms.Button configureOutputButton;
+        private System.Windows.Forms.Button scheduleButton;
+        private System.Windows.Forms.CheckBox hideTrayIconCheckBox;
+        private System.Windows.Forms.Label restoreShortcutLabel;
         private System.Windows.Forms.Button lockButton;
         private System.Windows.Forms.TextBox passwordTextBox;
         private System.Windows.Forms.TextBox confirmPasswordTextBox;

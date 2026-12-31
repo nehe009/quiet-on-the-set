@@ -19,6 +19,14 @@ Select **Configure Output Limit…** while unlocked to save a separate maximum f
 
 When locked, the app applies the active output's saved limit or falls back to the general slider limit. A temporary `maxvol` overrides both until you move the general slider. Hover over the tray icon or open its menu to see the active output, lock state, and applied limit. If Windows has no default multimedia output, the tray shows **No audio output**.
 
+Enable **Hide Tray Icon** if you want the app to run in the background without a tray icon. Press **Ctrl+Alt+Shift+Q** to reopen the window. If Windows cannot register that shortcut, the app keeps the tray icon available.
+
+### Time-based limits
+
+While unlocked, open **Volume Schedule…** to enable and configure **Morning**, **Afternoon**, and **Night** independently. Set a start, end, and maximum for each enabled period using the local 24-hour clock. For example, **22:00–06:00** covers the night across midnight. The start is included and the end belongs to the next period or to the usual limit. Enabled periods must have different start and end times and cannot overlap.
+
+When the app is locked, a scheduled maximum can lower the general, output-specific, or temporary command-line limit. A stricter limit already in effect still applies. During gaps or disabled periods, the app uses the usual limit. At a boundary, the app updates the cap and lowers the volume if needed. The tray shows the period when it determines the applied limit.
+
 ### Command-line arguments
 
 Options apply to the current launch. The same options may be written bare or prefixed with `-`, `--` or `/`.
@@ -51,6 +59,8 @@ For release validation, run the published app on Windows 10 and Windows 11 and c
 - Reduces a volume above the limit on lock and after later changes, while leaving lower volumes alone.
 - Follows a change of default output and recovers after unplugging or reconnecting the only output.
 - Applies different limits when switching between two saved outputs, falls back to the general limit on an unconfigured output, and updates the tray status at each switch.
+- Hides the tray icon when requested, restores the window with Ctrl+Alt+Shift+Q, and retains the tray icon when the shortcut is unavailable.
+- Applies a scheduled limit across midnight and restores the usual cap at the end of the period.
 - Starts in the tray with `min`, preserves the saved lock state, and applies a temporary cap with `lock maxvol=40`.
 - Restores the saved maximum after unlocking a temporary cap and restarting without arguments.
 - Updates the displayed level after a correction, restores the window from the tray, and exits after unlocking.

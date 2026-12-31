@@ -5,6 +5,50 @@ namespace QuietOnTheSet.Tests;
 
 public sealed class BehaviorTests
 {
+    [Theory]
+    [InlineData(21, 59, false)]
+    [InlineData(22, 0, true)]
+    [InlineData(0, 0, true)]
+    [InlineData(5, 59, true)]
+    [InlineData(6, 0, false)]
+    public void NightScheduleIncludesTheStartAndExcludesTheEnd(int hour, int minute, bool expected)
+    {
+        var period = new ScheduledPeriod(true, new TimeOnly(22, 0), new TimeOnly(6, 0), 30);
+        Assert.Equal(expected, period.Includes(new TimeOnly(hour, minute)));
+    }
+
+    [Fact]
+    public void OvernightOverlapDetectionAllowsAdjacentOrDisabledPeriods()
+    {
+        var night = new ScheduledPeriod(true, new TimeOnly(22, 0), new TimeOnly(6, 0), 30);
+        var morning = new ScheduledPeriod(true, new TimeOnly(5, 0), new TimeOnly(12, 0), 40);
+        Assert.True(night.Overlaps(morning));
+        Assert.False(night.Overlaps(morning with { Start = new TimeOnly(6, 0) }));
+        Assert.False(night.Overlaps(morning with { Enabled = false }));
+    }
+
+    [Fact]
+    public void SchedulePersistsAndOnlyLowersGeneralDeviceAndSessionLimits()
+    {
+        using var directory = new TemporarySettingsDirectory();
+        var store = new SettingsStore(directory.Path);
+        var schedule = new DailySchedule(
+            new ScheduledPeriod(true, new TimeOnly(7, 0), new TimeOnly(12, 0), 45),
+            new ScheduledPeriod(false, new TimeOnly(12, 0), new TimeOnly(22, 0), 15),
+            new ScheduledPeriod(true, new TimeOnly(22, 0), new TimeOnly(6, 0), 30));
+        store.Save(new Preferences(Maximum: 60, HideTrayIcon: true, Schedule: schedule)
+            .WithDeviceMaximum("headphones", 20));
+
+        Preferences saved = store.Load();
+        Assert.True(saved.HideTrayIcon);
+        Assert.Equal(schedule, saved.Schedule);
+        Assert.Equal(new VolumeSetting(30, LimitSource.Schedule, DayPart.Night), saved.ResolveLimit(null, 60, false, new TimeOnly(1, 0)));
+        Assert.Equal(new VolumeSetting(45, LimitSource.Schedule, DayPart.Morning), saved.ResolveLimit(null, 60, false, new TimeOnly(8, 0)));
+        Assert.Equal(new VolumeSetting(60, LimitSource.General), saved.ResolveLimit(null, 60, false, new TimeOnly(15, 0)));
+        Assert.Equal(new VolumeSetting(60, LimitSource.General), saved.ResolveLimit(null, 60, false, new TimeOnly(6, 30)));
+        Assert.Equal(new VolumeSetting(20, LimitSource.Device), saved.ResolveLimit("headphones", 60, false, new TimeOnly(1, 0)));
+        Assert.Equal(new VolumeSetting(30, LimitSource.Schedule, DayPart.Night), saved.ResolveLimit(null, 40, true, new TimeOnly(1, 0)));
+    }
     private const string LegacySettings = """
         <configuration>
           <userSettings>
