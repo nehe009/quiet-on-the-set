@@ -20,45 +20,18 @@ El código de salida `0` indica que la captura terminó, incluso si Core Audio n
 
 ## 2. Tarea temporal como SYSTEM
 
-Mantén la misma sesión estándar activa en el escritorio. Un administrador debe extraer una copia nueva del ZIP en una carpeta bajo `Program Files` con los permisos heredados de esa ubicación. Usa esa copia para la tarea elevada. El siguiente ejemplo supone que el ejecutable quedó directamente en `C:\Program Files\QuietOnTheSetDiagnostic\QuietOnTheSetUI.exe`. Ajusta la ruta al directorio protegido que hayas usado.
+Mantén la misma sesión estándar activa en el escritorio. Un administrador debe extraer el ZIP de diagnóstico en una carpeta nueva llamada `QuietOnTheSetDiagnostic` bajo `Program Files`, con los permisos heredados de esa ubicación. El script reconoce tanto la carpeta que contiene el ejecutable directamente como la subcarpeta `Quiet on the Set` que incluye el ZIP.
 
-Desde PowerShell **como administrador**, ejecuta el bloque. Si puedes, repite en la sesión estándar los mismos cambios de volumen y salida mientras se recopilan los datos. El bloque elimina su propia tarea temporal al terminar.
+Guarda [Diagnostico-System.ps1](Diagnostico-System.ps1) en esa misma carpeta. En PowerShell **como administrador**, si ves el prompt `>>`, pulsa **Ctrl+C** hasta volver al prompt normal `PS C:\…>`. Luego ejecuta esta sola línea.
 
 ```powershell
-$folder = Join-Path $env:ProgramFiles 'QuietOnTheSetDiagnostic'
-$exe = Join-Path $folder 'QuietOnTheSetUI.exe'
-if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "No se encontró $exe" }
-
-$id = [Guid]::NewGuid().ToString('N')
-$task = "QuietOnTheSet-Diagnostic-$id"
-$log = Join-Path $folder "quiet-system-$id.jsonl"
-$argsForTask = '--diagnose-audio "{0}" --seconds=45' -f $log
-$action = New-ScheduledTaskAction -Execute $exe -Argument $argsForTask -WorkingDirectory $folder
-$principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
-$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
-  -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
-
-Register-ScheduledTask -TaskName $task -Action $action -Principal $principal -Settings $settings -ErrorAction Stop | Out-Null
-try {
-    Start-ScheduledTask -TaskName $task -ErrorAction Stop
-    $deadline = (Get-Date).AddSeconds(90)
-    do {
-        Start-Sleep -Seconds 2
-        $info = Get-ScheduledTaskInfo -TaskName $task
-        $state = (Get-ScheduledTask -TaskName $task).State
-    } while ((Get-Date) -lt $deadline -and ($info.LastRunTime.Year -lt 2000 -or $state -eq 'Running' -or $state -eq 'Queued'))
-    $info | Select-Object LastRunTime, LastTaskResult
-    $log
-} finally {
-    if ((Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue).State -eq 'Running') {
-        Stop-ScheduledTask -TaskName $task
-    }
-    Unregister-ScheduledTask -TaskName $task -Confirm:$false
-}
+& (Join-Path $env:ProgramFiles 'QuietOnTheSetDiagnostic\Diagnostico-System.ps1')
 ```
+
+El script muestra la ruta del reporte antes de empezar y el avance durante la captura. Si puedes, repite desde la sesión estándar los mismos cambios de volumen y salida. Al terminar, el script muestra la ruta del JSONL y el resultado del Programador de tareas. La tarea temporal se elimina al salir.
 
 ## Prueba opcional de escritura
 
-Con los dos registros de lectura listos, puedes repetir una captura con una ruta nueva y añadir `--cap=25` a los argumentos. Eso permite comprobar si esa cuenta también puede **reducir el volumen real** del endpoint. Si el volumen supera el porcentaje durante la captura, el diagnóstico intenta bajarlo y lee el valor resultante. El volumen queda en el nivel alcanzado al finalizar. Usa un valor entre 0 y 100, elegido para la prueba.
+Con los dos registros de lectura listos, puedes repetir una captura estándar con una ruta nueva y añadir `--cap=25` a sus argumentos. Para la captura como SYSTEM, añade `-Cap 25` a la línea que ejecuta el script. Eso permite comprobar si esa cuenta también puede **reducir el volumen real** del endpoint. Si el volumen supera el porcentaje durante la captura, el diagnóstico intenta bajarlo y lee el valor resultante. El volumen queda en el nivel alcanzado al finalizar. Usa un valor entre 0 y 100, elegido para la prueba.
 
 Comparte los dos archivos `.jsonl`, el orden de los cambios de salida y, si hiciste la prueba de escritura, qué cambió en el indicador de volumen de la sesión estándar. Una captura completa termina con un registro `complete`.
