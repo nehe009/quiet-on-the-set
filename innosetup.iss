@@ -2,11 +2,11 @@
 ; SEE THE DOCUMENTATION FOR DETAILS ON CREATING INNO SETUP SCRIPT FILES!
 
 #define MyAppName "Quiet on the Set"
-#define MyAppVersion "1.1.0.0"
-#define MyAppPublisher "RenOfHeavens"
+#define MyAppVersion "2.0.0"
+#define MyAppPublisher "Quiet on the Set contributors"
 #define MyAppURL "https://github.com/RenOfHeavens/quiet-on-the-set"
 #define MyAppExeName "QuietOnTheSetUI.exe"
-#define BinFolder "QuietOnTheSetUI\bin\Release"
+#define BinFolder "artifacts\win-x64"
 
 [Setup]
 ; NOTE: The value of AppId uniquely identifies this application.
@@ -22,12 +22,16 @@ AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
 DefaultDirName={commonpf32}\{#MyAppName}
 DisableProgramGroupPage=yes
+MinVersion=10.0
+ArchitecturesAllowed=x64compatible
+OutputDir=artifacts\installer
 OutputBaseFilename=setup-{#MyAppVersion}
 Compression=lzma
 SolidCompression=yes
 InfoBeforeFile=LICENSE
 UninstallDisplayIcon={app}\{#MyAppExeName}
-CloseApplications=force
+CloseApplications=yes
+RestartApplications=no
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -36,12 +40,10 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: {#BinFolder}\QuietOnTheSetUI.exe; DestDir: "{app}"; Flags: ignoreversion
-Source: {#BinFolder}\NAudio.dll; DestDir: "{app}"; Flags: ignoreversion
-; NOTE: Don't use "Flags: ignoreversion" on any shared system files
+Source: "{#BinFolder}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
-[UninstallDelete]
-Type: filesandordirs; Name: "{localappdata}\QuietOnTheSetUI"
+[InstallDelete]
+Type: files; Name: "{app}\NAudio.dll"
 
 [Code]
 function InitializeUninstall(): Boolean;

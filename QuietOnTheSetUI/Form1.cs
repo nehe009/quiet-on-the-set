@@ -1,416 +1,307 @@
-﻿using Microsoft.Win32;
-using NAudio.CoreAudioApi;
-using QuietOnTheSetUI.Properties;
-using System;
-using System.IO;
 using System.Reflection;
-using System.Text.RegularExpressions;
-using System.Windows.Forms;
+using System.Security;
 
-namespace QuietOnTheSetUI
+namespace QuietOnTheSetUI;
+
+public partial class Form1 : Form
 {
-    public partial class Form1 : Form
+    private readonly SettingsStore settingsStore;
+    private readonly WindowsAudio audio;
+    private readonly System.Windows.Forms.Timer audioTimer;
+    private readonly ContextMenuStrip trayMenu;
+    private readonly ToolStripMenuItem trayLock;
+    private readonly ToolStripMenuItem trayExit;
+    private readonly Icon unlockedIcon;
+    private readonly Icon lockedIcon;
+    private readonly bool startHidden;
+    private readonly bool quietForSession;
+    private Preferences preferences;
+    private bool locked;
+    private bool startAutomatically;
+    private bool startupSettingAvailable = true;
+    private bool rendering;
+    private bool exiting;
+
+    internal Form1(SettingsStore settingsStore, WindowsAudio audio, LaunchOptions options)
     {
-        readonly MMDeviceEnumerator MMDE = new MMDeviceEnumerator();
-        readonly MMDevice mmDevice;
-        private bool _isLocked = false;
-        private string _password;
-        private int _maxVolume;
-        private readonly int _maxLimit = 100;
-        private bool _exitAllowed = false;
-        private readonly ContextMenu cm;
-        private readonly MenuItem trayClose;
-        private readonly MenuItem trayToggleLock;
+        InitializeComponent();
+        this.settingsStore = settingsStore;
+        this.audio = audio;
+        preferences = LoadPreferences();
+        locked = preferences.Locked || options.Lock;
+        startHidden = preferences.StartMinimized || options.Minimize;
+        quietForSession = options.Quiet;
 
-        // Removes the app from Alt+Tab window if minimized
-        protected override CreateParams CreateParams
+        try
         {
-            get
-            {
-                var Params = base.CreateParams;
-                if (FormWindowState.Minimized == WindowState)
-                {
-                    Params.ExStyle |= 0x80;
-                }
-                return Params;
-            }
+            startAutomatically = StartupRegistration.IsEnabled();
+        }
+        catch (Exception exception) when (IsRegistryError(exception))
+        {
+            startupSettingAvailable = false;
         }
 
-        protected override void OnShown(EventArgs e)
+        unlockedIcon = LoadIcon("CircleNote");
+        lockedIcon = LoadIcon("CircleCrossNote");
+        trayMenu = new ContextMenuStrip(components!);
+        trayMenu.Items.Add("Show", null, (_, _) => ShowFromTray());
+        trayLock = new ToolStripMenuItem("Lock", null, (_, _) => ToggleLock());
+        trayExit = new ToolStripMenuItem("Exit", null, (_, _) => ExitIfUnlocked());
+        trayMenu.Items.AddRange([trayLock, trayExit]);
+        notifyIcon1.ContextMenuStrip = trayMenu;
+        notifyIcon1.BalloonTipTitle = Text;
+        volumeTrackBar.Value = options.Maximum ?? preferences.Maximum;
+        volumeTrackBar.ValueChanged += (_, _) => UpdateMaximumLabel();
+        UpdateMaximumLabel();
+        currentVolumeLabel.Text = "—";
+        footerLabel.Text = $"v{Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)}";
+
+        FormClosing += HandleClosing;
+        Resize += (_, _) =>
         {
-            if (FormWindowState.Minimized == WindowState)
+            if (WindowState == FormWindowState.Minimized && Visible)
             {
-                base.OnShown(e);
-                Hide();
+                HideToTray(showNotification: true);
             }
-        }
+        };
 
-        public Form1()
+        audioTimer = new System.Windows.Forms.Timer(components!) { Interval = 100 };
+        audioTimer.Tick += (_, _) => RefreshVolume();
+        RenderState();
+    }
+
+    internal void Start()
+    {
+        RefreshVolume();
+        audioTimer.Start();
+        if (startHidden)
         {
-            InitializeComponent();
-                    
-            cm = new ContextMenu();
-            MenuItem trayShow = new MenuItem("Show", new System.EventHandler(ShowTray));
-            trayClose = new MenuItem("Exit", new System.EventHandler(ExitTray));
-            trayToggleLock = new MenuItem("Lock", new System.EventHandler(TrayToggleLockTray));
-            cm.MenuItems.Add(0, trayShow);
-            cm.MenuItems.Add(1, trayToggleLock);
-            cm.MenuItems.Add(2, trayClose);
-            notifyIcon1.ContextMenu = cm;
-
-            try
-            {
-                checkBox1.Checked = Convert.ToBoolean(Properties.Settings.Default["StartAutomatically"]);
-                checkBox2.Checked = Convert.ToBoolean(Properties.Settings.Default["StartMinimized"]);
-                checkBox3.Checked = Convert.ToBoolean(Properties.Settings.Default["HideNotifications"]);
-            }
-            catch (Exception)
-            {
-                checkBox1.Checked = false;
-                checkBox2.Checked = false;
-                checkBox3.Checked = false;
-            }
-
-            Icon = QuietOnTheSetUI.Properties.Resources.appicon;
-            notifyIcon1.Icon = QuietOnTheSetUI.Properties.Resources.appicon;
-            mmDevice = MMDE.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-            volumeTrackBar.ValueChanged += VolumeTrackBar_ValueChanged;
-            mmDevice.AudioEndpointVolume.OnVolumeNotification += AudioEndpointVolume_OnVolumeNotification;
-            _maxVolume = Convert.ToInt16(Properties.Settings.Default["MaxVolume"]);
-            _isLocked = Convert.ToBoolean(Properties.Settings.Default["IsLocked"]);
-            _password = Properties.Settings.Default["UnlockCode"].ToString();
-            notifyIcon1.BalloonTipTitle = $"Quiet on the Set";
-
-            var cmdArgs = Environment.GetCommandLineArgs();
-
-            if (cmdArgs.Length > 0)
-            {
-                for (int i = 0; i < cmdArgs.Length; i++)
-                {
-                    if (Regex.Match(cmdArgs[i], "^[-/]?lock$", RegexOptions.IgnoreCase).Success)
-                    {
-                        _isLocked = true;
-                    }
-                    else if (Regex.Match(cmdArgs[i], "^[-/]?min$", RegexOptions.IgnoreCase).Success)
-                    {
-                        checkBox2.Checked = true;
-                    }
-                    else if (Regex.Match(cmdArgs[i], "^[-/]?quiet$", RegexOptions.IgnoreCase).Success)
-                    {
-                        checkBox3.Checked = true;
-                    }
-                    else
-                    {
-                        Match m = Regex.Match(cmdArgs[i], "^[-/]?(maxvol)=([0-9]{1,3})$", RegexOptions.IgnoreCase);
-
-                        if (m.Success)
-                        {
-                            _maxVolume = Math.Min(Convert.ToInt16(m.Groups[2].Value), _maxLimit);
-                        }
-                    }
-                }
-            }
-
-            volumeTrackBar.Value = _maxVolume;
-            currentVolumeLabel.Text = Convert.ToInt16(mmDevice.AudioEndpointVolume.MasterVolumeLevelScalar * 100).ToString();
-
-            if (checkBox2.Checked)
-            {
-                //  Hides the app completely
-                Form1_FormClosing(null, new FormClosingEventArgs(new CloseReason(), true));
-
-                //  The volume is automatically locked if the app is minimized 
-                Properties.Settings.Default["IsLocked"] = true;
-                Properties.Settings.Default.Save();
-            }
-
-            if (_isLocked)
-            {
-                LockVolume(true);
-            }
-            else
-            {
-                UnlockVolume();
-            }
-
-            FormClosing += Form1_FormClosing;
-            Resize += Form1_Resize;
-
-            UpdateFooter();
+            HideToTray(showNotification: false);
         }
-
-        protected void ShowTray(Object sender, System.EventArgs e)
+        else
         {
             Show();
-            WindowState = FormWindowState.Normal;
-            MaxmizedFromTray();
-
         }
-        protected void TrayToggleLockTray(Object sender, System.EventArgs e)
+    }
+
+    private Preferences LoadPreferences()
+    {
+        try
         {
-            if (_isLocked)
-            {
-                UnlockVolume();
-            }
-            else
-            {
-                LockVolume();
-
-                if (!checkBox3.Checked)
-                {
-                    notifyIcon1.ShowBalloonTip(500);
-                }
-
-            }
+            return settingsStore.Load();
         }
-        protected void ExitTray(Object sender, System.EventArgs e)
+        catch (Exception exception) when (SettingsStore.IsSettingsError(exception))
         {
-            _exitAllowed = true;
-            Application.Exit();
+            MessageBox.Show("Your preferences could not be loaded. This session will start with the defaults.",
+                Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return new Preferences();
         }
+    }
 
-
-        private void UpdateFooter()
+    private bool SavePreferences(Preferences updated)
+    {
+        try
         {
-            var version = Assembly.GetExecutingAssembly().GetName().Version;
-            DateTime buildDate = new FileInfo(Assembly.GetExecutingAssembly().Location).LastWriteTime;
-
-            footerLabel.Text = $"v{version} was built {buildDate:g}";
+            settingsStore.Save(updated);
+            preferences = updated;
+            return true;
         }
-
-        private void Form1_Resize(object sender, EventArgs e)
+        catch (Exception exception) when (SettingsStore.IsSettingsError(exception))
         {
-            if (FormWindowState.Minimized == WindowState)
-            {
-                notifyIcon1.Visible = true;
-                if(!checkBox3.Checked)
-                {
-                    notifyIcon1.ShowBalloonTip(500);
-                }
-                Hide();
-            }
-            else if (FormWindowState.Normal == WindowState)
-            {
-                FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
-                notifyIcon1.Visible = false;
-            }
+            MessageBox.Show(this, "Your preferences could not be saved.", Text,
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return false;
         }
+    }
 
-        private void Form1_FormClosing(object sender, FormClosingEventArgs e)
+    private void RefreshVolume()
+    {
+        float? volume = audio.ReadVolume(locked ? volumeTrackBar.Value : null);
+        string displayed = volume is float level ? $"{level:P0}" : "—";
+        if (currentVolumeLabel.Text != displayed)
         {
-            if (_exitAllowed == false)
-            {
-                e.Cancel = true;
-                WindowState = FormWindowState.Minimized;
-            }
+            currentVolumeLabel.Text = displayed;
         }
 
-        internal void LockVolume(bool initializing = false)
+        label4.Text = volume.HasValue ? "Current Volume" : "No audio output";
+    }
+
+    private void ToggleLock()
+    {
+        string password = passwordTextBox.Text;
+        if (!PasswordsAgree())
         {
-            _isLocked = true;
-            lockButton.Text = "Unlock";
-            volumeTrackBar.Enabled = false;
-            if (!initializing)
-            {
-                _maxVolume = volumeTrackBar.Value;
-                _password = passwordTextBox.Text;
-                Properties.Settings.Default["MaxVolume"] = _maxVolume.ToString();
-                Properties.Settings.Default["IsLocked"] = true;
-                Properties.Settings.Default["UnlockCode"] = passwordTextBox.Text;
-                Properties.Settings.Default.Save();
-            }
-            passwordTextBox.Text = string.Empty;
-            confirmPasswordTextBox.Text = string.Empty;
-            notifyIcon1.BalloonTipText = BalloonTipText;
-            notifyIcon1.Text = BalloonTipText;
-            if (_password.Length > 0)
-            {
-                lockButton.Enabled = false;
-                trayToggleLock.Enabled = false;
-                trayClose.Enabled = false;
-                checkBox1.Enabled = false;
-                checkBox2.Enabled = false;
-                checkBox3.Enabled = false;
-            }
-            exitButton.Enabled = false;
-            trayToggleLock.Text = "Unlock";
-            Icon = Resources.CircleCrossNote;
-            notifyIcon1.Icon = Resources.CircleCrossNote;
-            SetMaxVolume();
+            return;
         }
-        internal void UnlockVolume()
+
+        if (locked && preferences.Password is { } verifier && !verifier.Matches(password))
         {
-            _isLocked = false;
-
-            if (_password.Length > 0)
-            {
-                trayToggleLock.Enabled = true;
-                trayClose.Enabled = true;
-                checkBox1.Enabled = true;
-                checkBox2.Enabled = true;
-                checkBox3.Enabled = true;
-            }
-
-            lockButton.Text = "Lock";
-            volumeTrackBar.Enabled = true;
-            Properties.Settings.Default["IsLocked"] = false;
-            Properties.Settings.Default["UnlockCode"] = string.Empty;
-            Properties.Settings.Default.Save();
-            passwordTextBox.Text = string.Empty;
-            confirmPasswordTextBox.Text = string.Empty;
-            notifyIcon1.BalloonTipText = BalloonTipText;
-            notifyIcon1.Text = BalloonTipText;
-            exitButton.Enabled = true;
-            _password = string.Empty;
-            trayToggleLock.Text = "Lock";
-            Icon = Resources.CircleNote;
-            notifyIcon1.Icon = Resources.CircleNote;
+            ShowPasswordError("The password does not match.");
+            return;
         }
 
-        private string BalloonTipText
+        bool locking = !locked;
+        var updated = preferences with
         {
-            get
-            {
-                if (_isLocked)
-                {
-                    return $"Maximum volume locked at {volumeTrackBar.Value}";
-                }
-                else
-                {
-                    return $"No maximum volume is currently set";
-                }
-            }
-        }
-
-        private void SetMaxVolume()
+            Locked = locking,
+            Maximum = volumeTrackBar.Value,
+            Password = locking ? PasswordVerifier.Create(password) : null
+        };
+        if (!SavePreferences(updated))
         {
-            if (mmDevice.AudioEndpointVolume.MasterVolumeLevelScalar > (_maxVolume / 100f))
-            {
-                mmDevice.AudioEndpointVolume.MasterVolumeLevelScalar = _maxVolume / 100f;
-            }
+            return;
         }
 
-        private void AudioEndpointVolume_OnVolumeNotification(AudioVolumeNotificationData data)
+        locked = locking;
+        passwordTextBox.Clear();
+        confirmPasswordTextBox.Clear();
+        RenderState();
+        RefreshVolume();
+    }
+
+    private void RenderState()
+    {
+        rendering = true;
+        volumeTrackBar.Enabled = !locked;
+        bool canEnterPassword = !locked || preferences.Password is not null;
+        passwordTextBox.Enabled = canEnterPassword;
+        confirmPasswordTextBox.Enabled = canEnterPassword;
+        showPasswordCheckbox.Enabled = canEnterPassword;
+        lockButton.Text = locked ? "Unlock" : "Lock";
+        exitButton.Enabled = !locked;
+        trayExit.Enabled = !locked;
+        trayLock.Text = lockButton.Text;
+        trayLock.Enabled = !locked || preferences.Password is null;
+        bool canChangePreferences = !locked || preferences.Password is null;
+        checkBox1.Enabled = canChangePreferences && startupSettingAvailable;
+        checkBox2.Enabled = canChangePreferences;
+        checkBox3.Enabled = canChangePreferences;
+        checkBox1.Checked = startAutomatically;
+        checkBox2.Checked = preferences.StartMinimized;
+        checkBox3.Checked = preferences.HideNotifications;
+        Icon = locked ? lockedIcon : unlockedIcon;
+        notifyIcon1.Icon = Icon;
+        notifyIcon1.Text = locked ? $"Maximum volume locked at {volumeTrackBar.Value}%" : Text;
+        UpdateLockButton();
+        rendering = false;
+    }
+
+    private void HideToTray(bool showNotification)
+    {
+        notifyIcon1.Visible = true;
+        Hide();
+        if (showNotification && !quietForSession && !preferences.HideNotifications)
         {
-            var newVolume = Convert.ToInt16(data.MasterVolume * 100);
-            if (_isLocked && newVolume > _maxVolume)
-            {
-                SetMaxVolume();
-            }
-            if (currentVolumeLabel.InvokeRequired)
-            {
-                currentVolumeLabel.Invoke(new MethodInvoker(delegate { currentVolumeLabel.Text = newVolume.ToString(); }));
-            }
+            notifyIcon1.BalloonTipText = locked
+                ? $"Maximum volume locked at {volumeTrackBar.Value}%."
+                : "No maximum volume is currently set.";
+            notifyIcon1.ShowBalloonTip(1000);
         }
+    }
 
-        private void VolumeTrackBar_ValueChanged(object sender, EventArgs e)
+    private void ShowFromTray()
+    {
+        WindowState = FormWindowState.Normal;
+        Show();
+        Activate();
+        notifyIcon1.Visible = false;
+    }
+
+    private void HandleClosing(object? sender, FormClosingEventArgs e)
+    {
+        if (e.CloseReason == CloseReason.UserClosing && !exiting)
         {
-            maxVolumeLabel.Text = volumeTrackBar.Value.ToString();
+            e.Cancel = true;
+            HideToTray(showNotification: true);
+            return;
         }
 
-        private void VolumeTrackBar_Scroll(object sender, EventArgs e)
+        audioTimer.Stop();
+        notifyIcon1.Visible = false;
+    }
+
+    private void ExitIfUnlocked()
+    {
+        if (!locked)
         {
-            var trackBar = (TrackBar)sender;
-            maxVolumeLabel.Text = trackBar.Value.ToString();
+            exiting = true;
+            Close();
         }
+    }
 
-        private void LockButton_Click(object sender, EventArgs e)
+    private bool PasswordsAgree() =>
+        string.Equals(passwordTextBox.Text, confirmPasswordTextBox.Text, StringComparison.Ordinal);
+
+    private void UpdateLockButton()
+    {
+        lockButton.Enabled = PasswordsAgree() &&
+            (!locked || preferences.Password is null || passwordTextBox.TextLength > 0);
+    }
+
+    private void ShowPasswordError(string message)
+    {
+        MessageBox.Show(this, message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        passwordTextBox.SelectAll();
+        passwordTextBox.Focus();
+    }
+
+    private void UpdateMaximumLabel() => maxVolumeLabel.Text = $"{volumeTrackBar.Value}%";
+
+    private void LockButton_Click(object? sender, EventArgs e) => ToggleLock();
+    private void ExitButton_Click(object? sender, EventArgs e) => ExitIfUnlocked();
+    private void NotifyIcon1_MouseDoubleClick(object? sender, MouseEventArgs e) => ShowFromTray();
+    private void PasswordTextBox_TextChanged(object? sender, EventArgs e) => UpdateLockButton();
+    private void ConfirmPasswordTextBox_TextChanged(object? sender, EventArgs e) => UpdateLockButton();
+
+    private void ShowPasswordCheckbox_CheckedChanged(object? sender, EventArgs e)
+    {
+        passwordTextBox.UseSystemPasswordChar = !showPasswordCheckbox.Checked;
+        confirmPasswordTextBox.UseSystemPasswordChar = !showPasswordCheckbox.Checked;
+    }
+
+    private void CheckBox1_CheckedChanged(object? sender, EventArgs e)
+    {
+        if (rendering)
         {
-            if (_isLocked)
-            {
-                UnlockVolume();
-            }
-            else
-            {
-                LockVolume();
-            }
+            return;
         }
 
-        private void PasswordTextBox_TextChanged(object sender, EventArgs e)
+        try
         {
-            ValidatePasswords();
+            StartupRegistration.SetEnabled(checkBox1.Checked);
+            startAutomatically = checkBox1.Checked;
         }
-
-        private void ConfirmPasswordTextBox_TextChanged(object sender, EventArgs e)
+        catch (Exception exception) when (IsRegistryError(exception))
         {
-            ValidatePasswords();
+            MessageBox.Show(this, "Startup registration could not be changed.", Text,
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            RenderState();
         }
+    }
 
-        internal void ValidatePasswords()
+    private void CheckBox2_CheckedChanged(object? sender, EventArgs e)
+    {
+        if (!rendering && !SavePreferences(preferences with { StartMinimized = checkBox2.Checked }))
         {
-            if (_isLocked)
-            {
-                lockButton.Enabled = passwordTextBox.Text.Equals(confirmPasswordTextBox.Text) && passwordTextBox.Text.Equals(_password);
-            }
-            else
-            {
-                lockButton.Enabled = passwordTextBox.Text.Equals(confirmPasswordTextBox.Text);
-            }
+            RenderState();
         }
+    }
 
-        private void ShowPasswordCheckbox_CheckedChanged(object sender, EventArgs e)
+    private void CheckBox3_CheckedChanged(object? sender, EventArgs e)
+    {
+        if (!rendering && !SavePreferences(preferences with { HideNotifications = checkBox3.Checked }))
         {
-            var isChecked = ((CheckBox)sender).Checked;
-            passwordTextBox.UseSystemPasswordChar = !isChecked;
-            confirmPasswordTextBox.UseSystemPasswordChar = !isChecked;
+            RenderState();
         }
+    }
 
-        private void NotifyIcon1_MouseDoubleClick(object sender, MouseEventArgs e)
-        {
-            // Show must be called before setting WindowState,
-            // otherwise the window loses its size and position
-            Show();
-            WindowState = FormWindowState.Normal;
-            MaxmizedFromTray();
-        }
+    private static bool IsRegistryError(Exception exception) =>
+        exception is IOException or UnauthorizedAccessException or SecurityException;
 
-        private void MaxmizedFromTray()
-        {
-            notifyIcon1.Visible = false;
-        }
-
-        private void ExitButton_Click(object sender, EventArgs e)
-        {
-            /*
-            var response = MessageBox.Show("This will completely shut down the volume control so users can set the volume as loud as they want. Are you sure you want to exit?", "Warning", MessageBoxButtons.YesNo);
-            if (response == DialogResult.Yes)
-            {
-                _exitAllowed = true;
-                Application.Exit();
-            }
-            */
-            _exitAllowed = true;
-            Application.Exit();
-        }
-
-        private void CheckBox1_CheckedChanged(object sender, EventArgs e)
-        {
-            RegistryKey rk = Registry.CurrentUser.OpenSubKey
-                ("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run", true);
-
-            if (checkBox1.Checked)
-            {
-                rk.SetValue("QuietOnTheSet", Application.ExecutablePath.ToString());
-            }
-            else
-            {
-                rk.DeleteValue("QuietOnTheSet", false);
-            }
-
-            Properties.Settings.Default["StartAutomatically"] = checkBox1.Checked;
-            Properties.Settings.Default.Save();
-        }
-
-        private void CheckBox2_CheckedChanged(object sender, EventArgs e)
-        {
-            Properties.Settings.Default["StartMinimized"] = checkBox2.Checked;
-            Properties.Settings.Default.Save();
-        }
-
-        private void CheckBox3_CheckedChanged(object sender, EventArgs e)
-        {
-            Properties.Settings.Default["HideNotifications"] = checkBox3.Checked;
-            Properties.Settings.Default.Save();
-        }
+    private static Icon LoadIcon(string name)
+    {
+        using var stream = typeof(Form1).Assembly.GetManifestResourceStream($"QuietOnTheSetUI.Resources.{name}.ico")!;
+        using var icon = new Icon(stream);
+        return (Icon)icon.Clone();
     }
 }

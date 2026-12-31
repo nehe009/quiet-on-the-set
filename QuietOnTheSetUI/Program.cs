@@ -1,30 +1,27 @@
-﻿using System;
-using System.Diagnostics;
-using System.Linq;
-using System.Windows.Forms;
+namespace QuietOnTheSetUI;
 
-namespace QuietOnTheSetUI
+internal static class Program
 {
-    static class Program
+    [STAThread]
+    private static void Main(string[] args)
     {
-        /// <summary>
-        /// The main entry point for the application.
-        /// </summary>
-        [STAThread]
-        static void Main()
+        using var instance = new Mutex(false, @"Local\QuietOnTheSetUI", out bool firstInstance);
+        if (!firstInstance)
         {
-            // Exit if already running
-            if (Process.GetProcessesByName(System.IO.Path.GetFileNameWithoutExtension(System.Reflection.Assembly.GetEntryAssembly().Location)).Count() > 1)
-            {
-                string title = "Quiet on the Set";
-                string message = "Already Running";
-                MessageBox.Show(message, title, MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
-
-            Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new Form1());
+            MessageBox.Show("Quiet on the Set is already running.", "Quiet on the Set",
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
         }
+
+        ApplicationConfiguration.Initialize();
+        var options = LaunchOptions.Parse(args);
+        using var audio = new WindowsAudio();
+        using var form = new Form1(new SettingsStore(), audio, options);
+        using var context = new ApplicationContext();
+
+        form.FormClosed += (_, _) => context.ExitThread();
+        _ = form.Handle;
+        form.Start();
+        Application.Run(context);
     }
 }

@@ -16,6 +16,8 @@
             if (disposing && (components != null))
             {
                 components.Dispose();
+                unlockedIcon?.Dispose();
+                lockedIcon?.Dispose();
             }
             base.Dispose(disposing);
         }
@@ -60,10 +62,10 @@
             this.volumeTrackBar.Location = new System.Drawing.Point(31, 59);
             this.volumeTrackBar.Margin = new System.Windows.Forms.Padding(6);
             this.volumeTrackBar.Maximum = 100;
+            this.volumeTrackBar.AccessibleName = "Maximum volume";
             this.volumeTrackBar.Name = "volumeTrackBar";
             this.volumeTrackBar.Size = new System.Drawing.Size(1320, 80);
             this.volumeTrackBar.TabIndex = 0;
-            this.volumeTrackBar.Scroll += new System.EventHandler(this.VolumeTrackBar_Scroll);
             // 
             // lockButton
             // 
@@ -82,6 +84,7 @@
             this.passwordTextBox.Font = new System.Drawing.Font("Microsoft Sans Serif", 15.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.passwordTextBox.Location = new System.Drawing.Point(31, 463);
             this.passwordTextBox.Margin = new System.Windows.Forms.Padding(6);
+            this.passwordTextBox.AccessibleName = "Password";
             this.passwordTextBox.Name = "passwordTextBox";
             this.passwordTextBox.Size = new System.Drawing.Size(407, 49);
             this.passwordTextBox.TabIndex = 3;
@@ -93,6 +96,7 @@
             this.confirmPasswordTextBox.Font = new System.Drawing.Font("Microsoft Sans Serif", 15.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.confirmPasswordTextBox.Location = new System.Drawing.Point(31, 594);
             this.confirmPasswordTextBox.Margin = new System.Windows.Forms.Padding(6);
+            this.confirmPasswordTextBox.AccessibleName = "Confirm password";
             this.confirmPasswordTextBox.Name = "confirmPasswordTextBox";
             this.confirmPasswordTextBox.Size = new System.Drawing.Size(407, 49);
             this.confirmPasswordTextBox.TabIndex = 4;

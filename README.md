@@ -1,38 +1,51 @@
 # Quiet on the Set
-Prevent someone from turning up the volume on a Windows machine beyond a maximum volume
 
-This is a very simple Windows Forms application that lets you set a maximum value on for your volume, and then lock the setting so that a user cannot change the volume.
+A Windows tray utility that limits the master volume of the default multimedia output. It follows changes to the default output, including USB and Bluetooth devices, and resumes monitoring when an output becomes available.
 
-*Disclaimer: The "lock" provides a basic level of control, but it could be easily bypassed by someone with technical knowledge.*
+The release target is Windows 10 (22H2) and Windows 11 on x64. The self-contained Windows package includes the .NET runtime.
 
-![](https://i.imgur.com/RFbVDvX.png)
+## Use
 
-Based on the [original code](https://github.com/troylar/quiet-on-the-set) by Troy Larson, with a few improvements:
-* Single instance check
-* Command line arguments
-* New icon that shows the lock status
-* Context menu on the tray icon
-* Ability to hide notifications
+1. Start `QuietOnTheSetUI.exe` and choose a maximum on the slider.
+2. Leave both password fields empty or enter the same password in both fields. Select **Lock**.
+3. To change the limit or exit, unlock the app first. If you set a password, enter it in both fields and select **Unlock**.
+4. Close or minimize the window to leave it running in the tray. Double-click the icon or select **Show** to reopen it.
 
-## Usage ##
-1. Run the [installer](https://github.com/RenOfHeavens/quiet-on-the-set/releases)
-2. Use the slider to pick the maximum volume
-3. At this point, you can choose to use a password, or you can just leave it blank and click **Lock**. If you don't set a password, you only need to click **Unlock** to unlock it again.
-4. At this point, you can close the app and it will minimize to the system tray. **The only way you can leave the app is to click the Exit button when it's unlocked.**
-5. If you want this to run every time the current user logs in, click the *Start Automatically on Login* checkbox
+The app corrects volume changes after Windows applies them. The limit applies while the app is running. A password controls unlocking from the app and is stored as a salted verifier. New preferences are saved in `%LOCALAPPDATA%\QuietOnTheSetUI\settings.json`. On first launch, the app imports compatible legacy preferences from that folder when available. The legacy configuration file is retained.
 
-## Command Line Arguments ##
-`lock` Lock the maximum volume
+### Command-line arguments
 
-`maxvol=50` Set the maximum volume to 50%
+Options apply to the current launch. The same options may be written bare or prefixed with `-`, `--` or `/`.
 
-`min` Start Minimized
+| Argument | Effect |
+| --- | --- |
+| `lock` | Start with the volume limit locked. |
+| `maxvol=50` | Set the maximum to 50% for this launch. |
+| `min` | Start in the tray. |
+| `quiet` | Suppress tray balloons for this launch. |
 
-`quiet` Hide Notifications
-
-**Example Usage:**
+```powershell
+.\QuietOnTheSetUI.exe -lock -maxvol=40 -min -quiet
 ```
-QuietOnTheSetUI.exe -lock -maxvol=20
-QuietOnTheSetUI.exe /lock /min /maxvol=30 
-QuietOnTheSetUI.exe maxvol=40 lock quiet min
+
+## Build and test
+
+Use the .NET 10 SDK. On Windows, run these commands from the repository root.
+
+```powershell
+dotnet build QuietOnTheSetUI/QuietOnTheSetUI.sln -c Release
+dotnet test QuietOnTheSet.Tests/QuietOnTheSet.Tests.csproj -c Release
+dotnet publish QuietOnTheSetUI/QuietOnTheSetUI.csproj -c Release -r win-x64 --self-contained -o artifacts/win-x64
 ```
+
+To build an installer from the published output, compile `innosetup.iss` with Inno Setup 6.3 or newer. The setup executable is placed in `artifacts/installer`.
+
+For release validation, run the published app on Windows 10 and Windows 11 and check that it:
+
+- Reduces a volume above the limit on lock and after later changes, while leaving lower volumes alone.
+- Follows a change of default output and recovers after unplugging or reconnecting the only output.
+- Starts in the tray with `min`, preserves the saved lock state, and applies a temporary cap with `lock maxvol=40`.
+- Updates the displayed level after a correction, restores the window from the tray, and exits after unlocking.
+- Starts on the next sign-in when enabled, and restores preferences after a restart.
+
+Based on [Quiet on the Set by Troy Larson](https://github.com/troylar/quiet-on-the-set) and the [fork by RenOfHeavens](https://github.com/RenOfHeavens/quiet-on-the-set). Distributed under the [MIT license](LICENSE).
