@@ -6,18 +6,34 @@ internal sealed record DiagnosticOptions(string LogPath, int Seconds, int? Maxim
 {
     public const string Switch = "--diagnose-audio";
 
+    public static int FindSwitch(string[] args) =>
+        Array.FindIndex(args, argument => string.Equals(argument, Switch, StringComparison.OrdinalIgnoreCase));
+
     public static DiagnosticOptions? Parse(string[] args)
     {
-        if (args.Length < 2 || !string.Equals(args[0], Switch, StringComparison.OrdinalIgnoreCase) ||
-            string.IsNullOrWhiteSpace(args[1]) || args[1].StartsWith("--", StringComparison.Ordinal))
+        int diagnosticIndex = FindSwitch(args);
+        if (diagnosticIndex < 0 || diagnosticIndex == args.Length - 1)
+        {
+            return null;
+        }
+
+        string path = args[diagnosticIndex + 1];
+        if (string.IsNullOrWhiteSpace(path) || path.StartsWith("--", StringComparison.Ordinal))
         {
             return null;
         }
 
         int? seconds = null;
         int? maximum = null;
-        foreach (string argument in args.Skip(2))
+        for (int index = 0; index < args.Length; index++)
         {
+            if (index == diagnosticIndex)
+            {
+                index++;
+                continue;
+            }
+
+            string argument = args[index];
             int separator = argument.IndexOf('=');
             if (separator < 0 || !int.TryParse(argument.AsSpan(separator + 1), NumberStyles.None,
                     CultureInfo.InvariantCulture, out int value))
@@ -38,6 +54,6 @@ internal sealed record DiagnosticOptions(string LogPath, int Seconds, int? Maxim
             }
         }
 
-        return new DiagnosticOptions(args[1], seconds ?? 45, maximum);
+        return new DiagnosticOptions(path, seconds ?? 45, maximum);
     }
 }

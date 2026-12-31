@@ -5,7 +5,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        if (args.Length > 0 && string.Equals(args[0], DiagnosticOptions.Switch, StringComparison.OrdinalIgnoreCase))
+        if (DiagnosticOptions.FindSwitch(args) >= 0)
         {
             return DiagnosticOptions.Parse(args) is { } diagnostic ? AudioDiagnostics.Run(diagnostic) : 2;
         }

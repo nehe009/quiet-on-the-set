@@ -14,6 +14,22 @@ public sealed class BehaviorTests
             DiagnosticOptions.Parse(["--diagnose-audio", "system.jsonl", "--seconds=60", "--cap=25"]));
     }
 
+    [Fact]
+    public void AudioDiagnosticsCanFollowTheCapOption()
+    {
+        string[] arguments = ["--cap=25", "--diagnose-audio", "report with spaces.jsonl", "--seconds=45"];
+        Assert.Equal(1, DiagnosticOptions.FindSwitch(arguments));
+        Assert.Equal(new DiagnosticOptions("report with spaces.jsonl", 45, 25), DiagnosticOptions.Parse(arguments));
+    }
+
+    [Fact]
+    public void AudioDiagnosticsRejectMissingReportPathAndDuplicateModeSwitch()
+    {
+        Assert.Null(DiagnosticOptions.Parse(["--cap=25", "--diagnose-audio"]));
+        Assert.Null(DiagnosticOptions.Parse(["--diagnose-audio", "--cap=25"]));
+        Assert.Null(DiagnosticOptions.Parse(["--diagnose-audio", "report.jsonl", "--diagnose-audio", "other.jsonl"]));
+    }
+
     [Theory]
     [InlineData("--cap=101")]
     [InlineData("--cap=-1")]

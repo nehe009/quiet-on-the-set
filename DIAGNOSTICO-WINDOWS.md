@@ -13,10 +13,11 @@ $log = Join-Path $env:TEMP ('quiet-standard-{0}.jsonl' -f [Guid]::NewGuid())
 $process = Start-Process -FilePath .\QuietOnTheSetUI.exe `
   -ArgumentList ('--diagnose-audio "{0}" --seconds=45' -f $log) -Wait -PassThru
 $process.ExitCode
-$log
+if (Test-Path -LiteralPath $log -PathType Leaf) { Get-Item -LiteralPath $log }
+else { Write-Warning "No se creó el reporte en $log" }
 ```
 
-El código de salida `0` indica que la captura terminó, incluso si Core Audio no encontró una salida. `1` indica un fallo de la captura o al abrir el archivo y `2` indica argumentos no válidos. Usa una ruta nueva para cada ejecución.
+En modo diagnóstico la app trabaja en segundo plano. Si se abre la ventana normal con estos argumentos, comprueba que ejecutaste el archivo del ZIP de diagnóstico. El código de salida `0` con un registro `complete` indica que la captura terminó, incluso si Core Audio no encontró una salida. `1` indica un fallo de la captura o al abrir el archivo y `2` indica argumentos no válidos. Usa una ruta nueva para cada ejecución.
 
 ## 2. Tarea temporal como SYSTEM
 
@@ -32,6 +33,6 @@ El script muestra la ruta del reporte antes de empezar y el avance durante la ca
 
 ## Prueba opcional de escritura
 
-Con los dos registros de lectura listos, puedes repetir una captura estándar con una ruta nueva y añadir `--cap=25` a sus argumentos. Para la captura como SYSTEM, añade `-Cap 25` a la línea que ejecuta el script. Eso permite comprobar si esa cuenta también puede **reducir el volumen real** del endpoint. Si el volumen supera el porcentaje durante la captura, el diagnóstico intenta bajarlo y lee el valor resultante. El volumen queda en el nivel alcanzado al finalizar. Usa un valor entre 0 y 100, elegido para la prueba.
+Con los dos registros de lectura listos, puedes repetir una captura estándar con una ruta nueva y añadir `--cap=25` **al final** de los argumentos para que el comando funcione también con el ZIP publicado. Para la captura como SYSTEM, añade `-Cap 25` a la línea que ejecuta el script. Eso permite comprobar si esa cuenta también puede **reducir el volumen real** del endpoint. Si el volumen supera el porcentaje durante la captura, el diagnóstico intenta bajarlo y lee el valor resultante. El volumen queda en el nivel alcanzado al finalizar. Usa un valor entre 0 y 100, elegido para la prueba.
 
 Comparte los dos archivos `.jsonl`, el orden de los cambios de salida y, si hiciste la prueba de escritura, qué cambió en el indicador de volumen de la sesión estándar. Una captura completa termina con un registro `complete`.
