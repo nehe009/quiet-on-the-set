@@ -35,6 +35,9 @@ public partial class Form1
     private readonly Label restoreShortcutLabel = new();
     private readonly Label languageLabel = new();
     private readonly ComboBox languagePicker = new();
+    private readonly Label appearanceLabel = new();
+    private readonly ComboBox appearancePicker = new();
+    private readonly Label appearanceNote = new();
     private readonly Label footerLabel = new();
     private NotifyIcon trayIcon = null!;
 
@@ -48,8 +51,7 @@ public partial class Form1
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(726, 625);
         MinimumSize = new Size(610, 480);
-        BackColor = SystemInformation.HighContrast ? SystemColors.Control : Color.FromArgb(241, 245, 250);
-        ForeColor = SystemColors.ControlText;
+        theme.StyleWindow(this);
 
         trayIcon = new NotifyIcon(components);
         trayIcon.MouseDoubleClick += NotifyIcon_MouseDoubleClick;
@@ -150,6 +152,7 @@ public partial class Form1
         PreparePasswordBox(confirmPasswordTextBox);
         showPasswordCheckbox.AutoSize = true;
         showPasswordCheckbox.Margin = new Padding(0, 5, 0, 5);
+        theme.StyleCheckBox(showPasswordCheckbox);
         showPasswordCheckbox.CheckedChanged += ShowPasswordCheckbox_CheckedChanged;
         card.Controls.Add(passwordLabel);
         card.Controls.Add(passwordTextBox);
@@ -183,11 +186,16 @@ public partial class Form1
 
         SetLabel(languageLabel);
         card.Controls.Add(languageLabel);
-        languagePicker.Dock = DockStyle.Top;
-        languagePicker.DropDownStyle = ComboBoxStyle.DropDownList;
-        languagePicker.Margin = new Padding(0, 0, 0, 4);
-        languagePicker.SelectedIndexChanged += LanguagePicker_SelectedIndexChanged;
+        PreparePicker(languagePicker, LanguagePicker_SelectedIndexChanged);
         card.Controls.Add(languagePicker);
+        SetLabel(appearanceLabel);
+        card.Controls.Add(appearanceLabel);
+        PreparePicker(appearancePicker, AppearancePicker_SelectedIndexChanged);
+        card.Controls.Add(appearancePicker);
+        SetLabel(appearanceNote, 8);
+        appearanceNote.ForeColor = theme.SecondaryText;
+        appearanceNote.Visible = false;
+        card.Controls.Add(appearanceNote);
         return card;
     }
 
@@ -215,8 +223,8 @@ public partial class Form1
         var card = NewTable(1);
         card.Padding = new Padding(14, 11, 14, 12);
         card.Margin = new Padding(0, 0, 0, 10);
-        card.BackColor = SystemColors.Window;
-        card.ForeColor = SystemColors.WindowText;
+        card.BackColor = theme.Surface;
+        card.ForeColor = theme.Text;
         return card;
     }
 
@@ -253,14 +261,14 @@ public partial class Form1
         label.Margin = new Padding(0, 0, 0, 3);
     }
 
-    private static void PrepareButton(Button button)
+    private void PrepareButton(Button button)
     {
         button.AutoSize = true;
         button.AutoSizeMode = AutoSizeMode.GrowAndShrink;
         button.MinimumSize = new Size(90, 32);
         button.Padding = new Padding(9, 0, 9, 0);
         button.Margin = new Padding(0, 0, 8, 4);
-        button.UseVisualStyleBackColor = true;
+        theme.StyleButton(button);
     }
 
     private void PreparePasswordBox(TextBox box)
@@ -268,13 +276,24 @@ public partial class Form1
         box.Dock = DockStyle.Top;
         box.Margin = new Padding(0, 0, 0, 6);
         box.UseSystemPasswordChar = true;
+        theme.StyleInput(box);
         box.TextChanged += PasswordTextChanged;
     }
 
-    private static void AddPreference(TableLayoutPanel card, CheckBox checkBox, EventHandler changed)
+    private void PreparePicker(ComboBox picker, EventHandler changed)
+    {
+        picker.Dock = DockStyle.Top;
+        picker.DropDownStyle = ComboBoxStyle.DropDownList;
+        picker.Margin = new Padding(0, 0, 0, 4);
+        theme.StyleInput(picker);
+        picker.SelectedIndexChanged += changed;
+    }
+
+    private void AddPreference(TableLayoutPanel card, CheckBox checkBox, EventHandler changed)
     {
         checkBox.AutoSize = true;
         checkBox.Margin = new Padding(0, 1, 0, 3);
+        theme.StyleCheckBox(checkBox);
         checkBox.CheckedChanged += changed;
         card.Controls.Add(checkBox);
     }

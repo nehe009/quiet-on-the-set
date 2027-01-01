@@ -108,6 +108,21 @@
   <data name="Language" xml:space="preserve">
     <value>Idioma</value>
   </data>
+  <data name="Appearance" xml:space="preserve">
+    <value>Apariencia</value>
+  </data>
+  <data name="SystemAppearance" xml:space="preserve">
+    <value>Seguir Windows</value>
+  </data>
+  <data name="LightAppearance" xml:space="preserve">
+    <value>Claro</value>
+  </data>
+  <data name="DarkAppearance" xml:space="preserve">
+    <value>Oscuro</value>
+  </data>
+  <data name="AppearanceRestart" xml:space="preserve">
+    <value>Sal de la app y vuelve a abrirla.</value>
+  </data>
   <data name="SystemLanguage" xml:space="preserve">
     <value>Usar el idioma de Windows</value>
   </data>

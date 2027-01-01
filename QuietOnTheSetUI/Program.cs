@@ -35,27 +35,35 @@ internal static class Program
 
         var settings = new SettingsStore();
         using var instance = new Mutex(false, @"Local\QuietOnTheSetUI", out bool firstInstance);
+        Preferences? preferences = null;
+        try
+        {
+            preferences = settings.Load();
+        }
+        catch (Exception exception) when (SettingsStore.IsSettingsError(exception))
+        {
+            // The normal window can still open with defaults.
+        }
+
+        AppTheme theme = AppTheme.Configure(preferences?.Appearance);
+        ApplicationConfiguration.Initialize();
+        var strings = new UiText(preferences?.InterfaceLanguage);
         if (!firstInstance)
         {
-            var strings = new UiText();
-            try
-            {
-                strings = new UiText(settings.Load().InterfaceLanguage);
-            }
-            catch (Exception exception) when (SettingsStore.IsSettingsError(exception))
-            {
-                // Use the Windows language if the preferences are unavailable.
-            }
-
             MessageBox.Show(strings["AlreadyRunning"], "Quiet on the Set",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
             return 0;
         }
 
-        ApplicationConfiguration.Initialize();
+        if (preferences is null)
+        {
+            MessageBox.Show(strings["LoadError"], "Quiet on the Set", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            preferences = new Preferences();
+        }
+
         var options = LaunchOptions.Parse(args);
         using var audio = new WindowsAudio();
-        using var form = new Form1(settings, audio, options);
+        using var form = new Form1(settings, audio, options, preferences, theme);
         using var context = new ApplicationContext();
 
         form.FormClosed += (_, _) => context.ExitThread();

@@ -5,7 +5,7 @@ internal sealed class DeviceLimitDialog : Form
     private readonly CheckBox useDeviceLimit;
     private readonly NumericUpDown maximum;
 
-    public DeviceLimitDialog(UiText strings, string outputName, int generalMaximum, int? deviceMaximum)
+    public DeviceLimitDialog(UiText strings, AppTheme theme, string outputName, int generalMaximum, int? deviceMaximum)
     {
         Text = strings["OutputDialogTitle"];
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -17,6 +17,7 @@ internal sealed class DeviceLimitDialog : Form
         MaximizeBox = false;
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.CenterParent;
+        theme.StyleWindow(this, dialog: true);
 
         var output = new Label { Text = outputName, AutoSize = true, MaximumSize = new Size(380, 0), UseMnemonic = false };
         useDeviceLimit = new CheckBox
@@ -35,6 +36,8 @@ internal sealed class DeviceLimitDialog : Form
             Width = 70
         };
         useDeviceLimit.CheckedChanged += (_, _) => maximum.Enabled = useDeviceLimit.Checked;
+        theme.StyleCheckBox(useDeviceLimit);
+        theme.StyleInput(maximum);
 
         var valueRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
         valueRow.Controls.Add(new Label { Text = strings["MaximumPercent"], AutoSize = true, Anchor = AnchorStyles.Left });
@@ -42,6 +45,8 @@ internal sealed class DeviceLimitDialog : Form
 
         var save = new Button { Text = strings["Save"], DialogResult = DialogResult.OK, AutoSize = true };
         var cancel = new Button { Text = strings["Cancel"], DialogResult = DialogResult.Cancel, AutoSize = true };
+        theme.StyleButton(save);
+        theme.StyleButton(cancel);
         var actions = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right };
         actions.Controls.AddRange([save, cancel]);
 

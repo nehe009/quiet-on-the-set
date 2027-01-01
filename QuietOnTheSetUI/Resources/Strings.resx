@@ -108,6 +108,21 @@
   <data name="Language" xml:space="preserve">
     <value>Language</value>
   </data>
+  <data name="Appearance" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="SystemAppearance" xml:space="preserve">
+    <value>Follow Windows</value>
+  </data>
+  <data name="LightAppearance" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="DarkAppearance" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="AppearanceRestart" xml:space="preserve">
+    <value>Exit and reopen to apply the theme.</value>
+  </data>
   <data name="SystemLanguage" xml:space="preserve">
     <value>Follow Windows</value>
   </data>

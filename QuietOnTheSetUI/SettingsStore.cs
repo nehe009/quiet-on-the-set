@@ -15,7 +15,8 @@ internal sealed record Preferences(
     Dictionary<string, int>? DeviceMaximums = null,
     bool HideTrayIcon = false,
     DailySchedule? Schedule = null,
-    string? InterfaceLanguage = null)
+    string? InterfaceLanguage = null,
+    string? Appearance = null)
 {
     public Preferences WithVolumeLock(bool locked, int selectedMaximum, bool temporaryMaximum, PasswordVerifier? password) =>
         this with

@@ -7,6 +7,7 @@ public partial class Form1 : Form
 {
     private readonly SettingsStore settingsStore;
     private readonly WindowsAudio audio;
+    private readonly AppTheme theme;
     private readonly System.Windows.Forms.Timer audioTimer;
     private readonly ContextMenuStrip trayMenu;
     private readonly ToolStripLabel trayOutput;
@@ -20,7 +21,7 @@ public partial class Form1 : Form
     private readonly bool quietForSession;
     private readonly Func<string, VolumeSetting?> resolveActiveLimit;
     private Preferences preferences;
-    private UiText strings = new();
+    private UiText strings;
     private AudioOutput? activeOutput;
     private RestoreHotkey? restoreHotkey;
     private bool locked;
@@ -30,13 +31,15 @@ public partial class Form1 : Form
     private bool rendering;
     private bool exiting;
 
-    internal Form1(SettingsStore settingsStore, WindowsAudio audio, LaunchOptions options)
+    internal Form1(SettingsStore settingsStore, WindowsAudio audio, LaunchOptions options, Preferences initialPreferences,
+        AppTheme theme)
     {
+        this.theme = theme;
         InitializeComponent();
         this.settingsStore = settingsStore;
         this.audio = audio;
         resolveActiveLimit = ResolveActiveLimit;
-        preferences = LoadPreferences();
+        preferences = initialPreferences;
         strings = new UiText(preferences.InterfaceLanguage);
         locked = preferences.Locked || options.Lock;
         startHidden = preferences.StartMinimized || options.Minimize;
@@ -64,6 +67,7 @@ public partial class Form1 : Form
         trayExit = new ToolStripMenuItem();
         trayExit.Click += (_, _) => ExitIfUnlocked();
         trayMenu.Items.AddRange([trayShow, trayLock, trayExit]);
+        theme.StyleMenu(trayMenu);
         trayIcon.ContextMenuStrip = trayMenu;
         trayIcon.BalloonTipTitle = Text;
         volumeTrackBar.Value = options.Maximum ?? preferences.Maximum;
@@ -110,20 +114,6 @@ public partial class Form1 : Form
         else
         {
             Show();
-        }
-    }
-
-    private Preferences LoadPreferences()
-    {
-        try
-        {
-            return settingsStore.Load();
-        }
-        catch (Exception exception) when (SettingsStore.IsSettingsError(exception))
-        {
-            MessageBox.Show(strings["LoadError"],
-                Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return new Preferences();
         }
     }
 
@@ -199,7 +189,7 @@ public partial class Form1 : Form
             return;
         }
 
-        using var dialog = new ScheduleDialog(strings, preferences.Schedule);
+        using var dialog = new ScheduleDialog(strings, theme, preferences.Schedule);
         if (dialog.ShowDialog(this) == DialogResult.OK && !locked &&
             SavePreferences(preferences with { Schedule = dialog.Schedule }))
         {
@@ -215,7 +205,7 @@ public partial class Form1 : Form
             return;
         }
 
-        using var dialog = new DeviceLimitDialog(strings, GetOutputName(output), volumeTrackBar.Value,
+        using var dialog = new DeviceLimitDialog(strings, theme, GetOutputName(output), volumeTrackBar.Value,
             preferences.GetDeviceMaximum(output.Id));
         if (dialog.ShowDialog(this) == DialogResult.OK && !locked &&
             SavePreferences(preferences.WithDeviceMaximum(output.Id, dialog.DeviceMaximum)))
@@ -281,10 +271,7 @@ public partial class Form1 : Form
         passwordLabel.Text = strings[locked ? "Password" : "PasswordOptional"];
         passwordTextBox.AccessibleName = passwordLabel.Text;
         lockStatusLabel.Text = strings[locked ? "Locked" : "Unlocked"];
-        lockStatusLabel.BackColor = SystemInformation.HighContrast ? SystemColors.Highlight
-            : locked ? Color.FromArgb(220, 242, 232) : Color.FromArgb(228, 235, 245);
-        lockStatusLabel.ForeColor = SystemInformation.HighContrast ? SystemColors.HighlightText
-            : locked ? Color.FromArgb(21, 94, 68) : Color.FromArgb(39, 63, 102);
+        theme.StyleBadge(lockStatusLabel, locked);
         effectiveLimitCaption.Text = strings[locked ? "EffectiveLimit" : "SelectedLimit"];
         exitButton.Enabled = !locked;
         trayExit.Enabled = !locked;
@@ -305,6 +292,8 @@ public partial class Form1 : Form
         startMinimizedCheckBox.Checked = preferences.StartMinimized;
         hideNotificationsCheckBox.Checked = preferences.HideNotifications;
         languagePicker.SelectedIndex = preferences.InterfaceLanguage switch { "en" => 1, "es" => 2, _ => 0 };
+        appearancePicker.SelectedIndex = preferences.Appearance switch { "light" => 1, "dark" => 2, _ => 0 };
+        appearanceNote.Visible = (appearancePicker.SelectedIndex switch { 1 => "light", 2 => "dark", _ => null }) != theme.Preference;
         Icon = locked ? lockedIcon : unlockedIcon;
         trayIcon.Icon = Icon;
         UpdateLockButton();
@@ -337,6 +326,11 @@ public partial class Form1 : Form
             languagePicker.AccessibleName = languageLabel.Text;
             languagePicker.Items.Clear();
             languagePicker.Items.AddRange([strings["SystemLanguage"], "English", "Español"]);
+            appearanceLabel.Text = strings["Appearance"];
+            appearancePicker.AccessibleName = appearanceLabel.Text;
+            appearancePicker.Items.Clear();
+            appearancePicker.Items.AddRange([strings["SystemAppearance"], strings["LightAppearance"], strings["DarkAppearance"]]);
+            appearanceNote.Text = strings["AppearanceRestart"];
             trayShow.Text = strings["Show"];
             trayExit.Text = strings["Exit"];
             UpdateMaximumLabel();
@@ -363,6 +357,18 @@ public partial class Form1 : Form
             RefreshVolume();
         }
 
+        RenderState();
+    }
+
+    private void AppearancePicker_SelectedIndexChanged(object? sender, EventArgs e)
+    {
+        if (rendering || appearancePicker.SelectedIndex < 0)
+        {
+            return;
+        }
+
+        string? selected = appearancePicker.SelectedIndex switch { 1 => "light", 2 => "dark", _ => null };
+        SavePreferences(preferences with { Appearance = selected });
         RenderState();
     }
 

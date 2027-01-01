@@ -13,6 +13,8 @@ The release target is Windows 10 (22H2) and Windows 11 on x64. The self-containe
 
 Choose **English**, **Español**, or **Follow Windows** under **Preferences → Language**. The language changes immediately and is saved for the next launch.
 
+Under **Preferences → Appearance**, choose **Light**, **Dark**, or **Follow Windows**. Use **Exit** and reopen the app to apply the chosen theme. The Windows high-contrast theme takes priority.
+
 The app corrects volume changes after Windows applies them. The limit applies while the app is running. A password controls unlocking from the app and is stored as a salted verifier. New preferences are saved in `%LOCALAPPDATA%\QuietOnTheSetUI\settings.json`. On first launch, the app imports compatible legacy preferences from that folder when available. The legacy configuration file is retained.
 
 ### Output limits and tray status
