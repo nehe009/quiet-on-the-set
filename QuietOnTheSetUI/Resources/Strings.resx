@@ -282,4 +282,37 @@
   <data name="ServiceCommandError" xml:space="preserve">
     <value>Windows could not complete the service action (code {0}).</value>
   </data>
+  <data name="DiagnosticsButton" xml:space="preserve">
+    <value>Diagnostic logs…</value>
+  </data>
+  <data name="DiagnosticsTitle" xml:space="preserve">
+    <value>Diagnostic logging</value>
+  </data>
+  <data name="DiagnosticsOff" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="DiagnosticsEvents" xml:space="preserve">
+    <value>Events</value>
+  </data>
+  <data name="DiagnosticsDetailed" xml:space="preserve">
+    <value>Detailed</value>
+  </data>
+  <data name="DiagnosticsDetails" xml:space="preserve">
+    <value>Events mode records output changes, limits, corrections, and errors. Detailed mode adds a volume reading about once per second. The app keeps up to two local log files.</value>
+  </data>
+  <data name="DiagnosticsWriteError" xml:space="preserve">
+    <value>Could not write the diagnostic log. Check the log folder.</value>
+  </data>
+  <data name="OpenLogsFolder" xml:space="preserve">
+    <value>Open log folder</value>
+  </data>
+  <data name="DiagnosticsFolderError" xml:space="preserve">
+    <value>Could not open the log folder.</value>
+  </data>
+  <data name="ServiceDiagnosticsLevel" xml:space="preserve">
+    <value>Diagnostic logging to apply: {0}</value>
+  </data>
+  <data name="CopyServiceLogPath" xml:space="preserve">
+    <value>Copy service log path</value>
+  </data>
 </root>

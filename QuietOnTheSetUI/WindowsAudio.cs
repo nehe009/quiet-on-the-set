@@ -4,7 +4,8 @@ namespace QuietOnTheSetUI;
 
 internal sealed record AudioOutput(string Id, string? Name);
 
-internal readonly record struct AudioReading(AudioOutput Output, float Volume, VolumeSetting? AppliedLimit, float VolumeBefore);
+internal readonly record struct AudioReading(AudioOutput Output, float Volume, VolumeSetting? AppliedLimit, float VolumeBefore,
+    bool CorrectionAttempted);
 
 internal enum AudioOperation { CreateEnumerator, FindDefault, ReadEndpointId, ActivateVolume, ReadName, ReadVolume, SetVolume, ReadBack }
 
@@ -63,7 +64,8 @@ internal sealed class WindowsAudio : IDisposable
             operation = AudioOperation.ReadVolume;
             endpoint.GetMasterVolumeLevelScalar(out float volume);
             volumeBefore = volume;
-            if (VolumeLimit.NeedsCorrection(volume, maximum, correctionTolerance))
+            bool correction = VolumeLimit.NeedsCorrection(volume, maximum, correctionTolerance);
+            if (correction)
             {
                 Guid eventContext = Guid.Empty;
                 operation = AudioOperation.SetVolume;
@@ -72,7 +74,7 @@ internal sealed class WindowsAudio : IDisposable
                 endpoint.GetMasterVolumeLevelScalar(out volume);
             }
 
-            return new AudioReading(output, volume, limit, volumeBefore.Value);
+            return new AudioReading(output, volume, limit, volumeBefore.Value, correction);
         }
         catch (Exception exception) when (exception is COMException or UnauthorizedAccessException)
         {

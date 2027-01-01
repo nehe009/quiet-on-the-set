@@ -6,7 +6,8 @@ namespace QuietOnTheSetUI;
 internal sealed record ManagedAudioPolicy(
     [property: JsonPropertyName("maximumPercent"), JsonRequired] int MaximumPercent,
     [property: JsonPropertyName("deviceMaximums")] Dictionary<string, int>? DeviceMaximums = null,
-    [property: JsonPropertyName("schedule")] DailySchedule? Schedule = null)
+    [property: JsonPropertyName("schedule")] DailySchedule? Schedule = null,
+    [property: JsonPropertyName("diagnostics")] DiagnosticLevel Diagnostics = DiagnosticLevel.Off)
 {
     public const int InitialMaximum = 25;
 
@@ -17,6 +18,11 @@ internal sealed record ManagedAudioPolicy(
             policy.DeviceMaximums?.Any(entry => string.IsNullOrWhiteSpace(entry.Key) || entry.Value is < 0 or > 100) == true)
         {
             throw new JsonException("Managed volume limits must be between 0 and 100.");
+        }
+
+        if (!Enum.IsDefined(policy.Diagnostics))
+        {
+            throw new JsonException("The managed diagnostic logging level is invalid.");
         }
 
         ScheduledPeriod?[] periods = [policy.Schedule?.Morning, policy.Schedule?.Afternoon, policy.Schedule?.Night];
@@ -33,5 +39,6 @@ internal sealed record ManagedAudioPolicy(
         return policy;
     }
 
-    public Preferences ToPreferences() => new(Maximum: MaximumPercent, DeviceMaximums: DeviceMaximums, Schedule: Schedule);
+    public Preferences ToPreferences() => new(Maximum: MaximumPercent, DeviceMaximums: DeviceMaximums, Schedule: Schedule,
+        Diagnostics: Diagnostics);
 }

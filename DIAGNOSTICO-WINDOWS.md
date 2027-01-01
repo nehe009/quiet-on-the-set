@@ -1,5 +1,13 @@
 # Diagnóstico de audio en Windows
 
+## Registro desde la aplicación
+
+Abre **Preferencias → Registro de diagnóstico…**. Elige **Eventos** para guardar cambios de salida, límites, correcciones y errores. **Detallado** añade aproximadamente una lectura de volumen por segundo. La opción inicial es **Desactivado**. Usa **Abrir carpeta de registros** para encontrar `audio.jsonl` y, si se rotó, `audio.previous.jsonl` en `%LOCALAPPDATA%\QuietOnTheSetUI\Logs`. Cambiar a **Desactivado** detiene las nuevas capturas y conserva los archivos existentes.
+
+Para activar el mismo nivel en el servicio, selecciónalo primero en Preferencias y luego pulsa **Aplicar al servicio** en **Servicio administrado…**, o instala el servicio con ese nivel ya seleccionado. **Copiar ruta del registro del servicio** indica dónde buscar `audio-service.jsonl` y `audio-service.previous.jsonl`, dentro del directorio protegido en `ProgramData`. Ábrelos o cópialos desde una cuenta administradora. Se conservan hasta dos archivos de 512 KiB por contexto.
+
+## Captura puntual de audio
+
 Esta prueba compara el acceso a la salida multimedia predeterminada desde una sesión de usuario estándar y desde `SYSTEM`. El modo de diagnóstico abre el mismo endpoint de Core Audio que usa el limitador, recopila muestras durante 45 segundos y termina. Se puede ejecutar con Quiet on the Set abierto, aunque para comparar los resultados conviene salir de la app habitual antes de la prueba.
 
 El registro JSONL muestra la sesión, el tipo de cuenta, la versión de Windows, los cambios de salida, los niveles de volumen y los códigos de error de Core Audio. Las referencias de dispositivo son huellas que permiten comparar salidas entre los dos registros. El archivo omite nombres de cuenta y de dispositivos, identificadores originales, rutas, preferencias y contenido de audio.

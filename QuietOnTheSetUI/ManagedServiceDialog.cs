@@ -7,6 +7,7 @@ internal sealed class ManagedServiceDialog : Form
 {
     private readonly UiText strings;
     private readonly ManagedAudioPolicy snapshot;
+    private readonly DiagnosticLog diagnostics;
     private readonly Label status = new() { AutoSize = true };
     private readonly Label applied = new() { AutoSize = true };
     private readonly Button installation = new() { AutoSize = true };
@@ -16,10 +17,12 @@ internal sealed class ManagedServiceDialog : Form
     private ServiceControllerStatus? serviceState;
     private bool busy;
 
-    public ManagedServiceDialog(UiText strings, AppTheme theme, ManagedAudioPolicy snapshot, bool useTwelveHours)
+    public ManagedServiceDialog(UiText strings, AppTheme theme, ManagedAudioPolicy snapshot, bool useTwelveHours,
+        DiagnosticLog diagnostics)
     {
         this.strings = strings;
         this.snapshot = snapshot;
+        this.diagnostics = diagnostics;
         Text = strings["ManagedService"];
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
@@ -50,6 +53,28 @@ internal sealed class ManagedServiceDialog : Form
         }
 
         layout.Controls.Add(preview);
+        string diagnosticLevel = strings[snapshot.Diagnostics switch
+        {
+            DiagnosticLevel.Events => "DiagnosticsEvents",
+            DiagnosticLevel.Detailed => "DiagnosticsDetailed",
+            _ => "DiagnosticsOff"
+        }];
+        layout.Controls.Add(new Label { Text = strings.Format("ServiceDiagnosticsLevel", diagnosticLevel), AutoSize = true });
+        var copyLog = new Button { Text = strings["CopyServiceLogPath"], AutoSize = true };
+        copyLog.Click += (_, _) =>
+        {
+            string path = ManagedPolicyStore.ServiceLogPath;
+            try
+            {
+                Clipboard.SetText(path);
+            }
+            catch (System.Runtime.InteropServices.ExternalException)
+            {
+                MessageBox.Show(this, path, Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+        };
+        theme.StyleButton(copyLog);
+        layout.Controls.Add(copyLog);
         var actions = new FlowLayoutPanel { AutoSize = true, WrapContents = true, MaximumSize = new Size(500, 0) };
         installation.Click += async (_, _) =>
         {
@@ -127,7 +152,9 @@ internal sealed class ManagedServiceDialog : Form
         RefreshState();
         try
         {
+            diagnostics.Write("serviceActionRequested", new { action = action.ToString() });
             int result = await ManagedServiceControl.RequestAsync(action, policy);
+            diagnostics.Write("serviceActionCompleted", new { action = action.ToString(), result });
             if (result is not (0 or ManagedServiceControl.Cancelled))
             {
                 string message = result == ManagedServiceControl.ProtectedInstallRequired

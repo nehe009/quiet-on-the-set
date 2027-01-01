@@ -282,4 +282,37 @@
   <data name="ServiceCommandError" xml:space="preserve">
     <value>Windows no pudo completar la acción del servicio (código {0}).</value>
   </data>
+  <data name="DiagnosticsButton" xml:space="preserve">
+    <value>Registro de diagnóstico…</value>
+  </data>
+  <data name="DiagnosticsTitle" xml:space="preserve">
+    <value>Registro de diagnóstico</value>
+  </data>
+  <data name="DiagnosticsOff" xml:space="preserve">
+    <value>Desactivado</value>
+  </data>
+  <data name="DiagnosticsEvents" xml:space="preserve">
+    <value>Eventos</value>
+  </data>
+  <data name="DiagnosticsDetailed" xml:space="preserve">
+    <value>Detallado</value>
+  </data>
+  <data name="DiagnosticsDetails" xml:space="preserve">
+    <value>Eventos registra cambios de salida, límites, correcciones y errores. Detallado añade una lectura de volumen aproximadamente cada segundo. La app conserva hasta dos archivos locales.</value>
+  </data>
+  <data name="DiagnosticsWriteError" xml:space="preserve">
+    <value>No se pudo escribir el registro de diagnóstico. Revisa la carpeta de registros.</value>
+  </data>
+  <data name="OpenLogsFolder" xml:space="preserve">
+    <value>Abrir carpeta de registros</value>
+  </data>
+  <data name="DiagnosticsFolderError" xml:space="preserve">
+    <value>No se pudo abrir la carpeta de registros.</value>
+  </data>
+  <data name="ServiceDiagnosticsLevel" xml:space="preserve">
+    <value>Registro de diagnóstico que se aplicará: {0}</value>
+  </data>
+  <data name="CopyServiceLogPath" xml:space="preserve">
+    <value>Copiar ruta del registro del servicio</value>
+  </data>
 </root>

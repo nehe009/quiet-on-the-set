@@ -9,6 +9,8 @@ internal sealed class ManagedAudioService : ServiceBase
     private const float EndpointRoundingTolerance = 0.000005f;
     private readonly ManualResetEventSlim stopping = new();
     private readonly object audioGate = new();
+    private readonly DiagnosticLog diagnostics;
+    private readonly AudioTrace audioTrace;
     private Thread? worker;
     private Preferences policy = new();
     private bool paused;
@@ -18,6 +20,8 @@ internal sealed class ManagedAudioService : ServiceBase
 
     public ManagedAudioService()
     {
+        diagnostics = new DiagnosticLog(ManagedPolicyStore.ServiceLogPath, "service", ManagedPolicyStore.ProtectLogDirectory);
+        audioTrace = new AudioTrace(diagnostics);
         ServiceName = Name;
         CanStop = true;
         CanShutdown = true;
@@ -27,6 +31,9 @@ internal sealed class ManagedAudioService : ServiceBase
     protected override void OnStart(string[] args)
     {
         policy = ManagedPolicyStore.Read().ToPreferences();
+        diagnostics.Configure(policy.Diagnostics);
+        audioTrace.Reset();
+        diagnostics.Write("serviceStarted", new { maximumPercent = policy.Maximum });
         paused = false;
         Publish(null);
         stopping.Reset();
@@ -49,6 +56,7 @@ internal sealed class ManagedAudioService : ServiceBase
         lock (audioGate)
         {
             paused = true;
+            diagnostics.Write("servicePaused");
             Publish(null);
         }
     }
@@ -58,6 +66,8 @@ internal sealed class ManagedAudioService : ServiceBase
         lock (audioGate)
         {
             paused = false;
+            audioTrace.Reset();
+            diagnostics.Write("serviceResumed");
         }
     }
 
@@ -69,6 +79,9 @@ internal sealed class ManagedAudioService : ServiceBase
             lock (audioGate)
             {
                 policy = updated;
+                diagnostics.Configure(updated.Diagnostics);
+                audioTrace.Reset();
+                diagnostics.Write("policyReloaded", new { maximumPercent = updated.Maximum });
             }
         }
     }
@@ -84,6 +97,7 @@ internal sealed class ManagedAudioService : ServiceBase
 
         worker = null;
         Publish(null);
+        diagnostics.Write("serviceStopped");
     }
 
     private void Enforce()
@@ -99,7 +113,9 @@ internal sealed class ManagedAudioService : ServiceBase
                 {
                     if (!paused && !stopping.IsSet)
                     {
-                        int? maximum = audio.ReadVolume(resolveLimit)?.AppliedLimit?.Maximum;
+                        AudioReading? reading = audio.ReadVolume(resolveLimit);
+                        audioTrace.Observe(reading, audio.LastFailure);
+                        int? maximum = reading?.AppliedLimit?.Maximum;
                         if (maximum != publishedMaximum)
                         {
                             Publish(maximum);
@@ -113,6 +129,8 @@ internal sealed class ManagedAudioService : ServiceBase
         {
             try
             {
+                diagnostics.Write("serviceFailure", new { hresult = $"0x{exception.HResult:X8}" });
+                diagnostics.Dispose();
                 EventLog.WriteEntry($"Managed audio worker failed (0x{exception.HResult:X8}).", EventLogEntryType.Error);
             }
             finally
@@ -146,6 +164,7 @@ internal sealed class ManagedAudioService : ServiceBase
             }
 
             stopping.Dispose();
+            diagnostics.Dispose();
         }
 
         base.Dispose(disposing);

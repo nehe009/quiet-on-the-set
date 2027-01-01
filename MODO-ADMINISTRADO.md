@@ -17,6 +17,8 @@ El ejecutable y sus dependencias deben estar en esa ubicación protegida. La apl
 
 La política se guarda en `%ProgramData%\QuietOnTheSet.Managed\policy.json`, con acceso reservado a administradores y `SYSTEM`. El estado y el máximo aplicado se pueden consultar desde una cuenta estándar. Cuando el servicio está registrado, la interfaz muestra su estado y deja el control de volumen en manos del servicio. Puedes preparar cambios locales para publicarlos después con autorización administrativa.
 
+El nivel elegido en **Preferencias → Registro de diagnóstico…** se publica junto con los límites. El diálogo del servicio permite copiar la ruta del registro protegido. Consulta [Diagnóstico de audio](DIAGNOSTICO-WINDOWS.md) para compartirlo.
+
 ## Verificar desde una cuenta estándar
 
 Reinicia el equipo con el servicio instalado. Entra desde la cuenta estándar, comprueba el estado y prueba subir el volumen por encima del límite en la salida habitual y por Bluetooth. Desde PowerShell sin elevar, `Get-Service QuietOnTheSetManaged` permite consultar el estado y `Stop-Service QuietOnTheSetManaged -ErrorAction Stop` debe rechazar la operación. La opción **Pausar servicio** en la interfaz debe solicitar UAC si la aplicación está abierta sin elevación.

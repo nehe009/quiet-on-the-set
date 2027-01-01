@@ -39,6 +39,7 @@ public partial class Form1
     private readonly Label appearanceLabel = new();
     private readonly ComboBox appearancePicker = new();
     private readonly Label appearanceNote = new();
+    private readonly Button diagnosticsButton = new();
     private readonly Label footerLabel = new();
     private NotifyIcon trayIcon = null!;
 
@@ -199,6 +200,9 @@ public partial class Form1
         appearanceNote.ForeColor = theme.SecondaryText;
         appearanceNote.Visible = false;
         card.Controls.Add(appearanceNote);
+        PrepareButton(diagnosticsButton);
+        diagnosticsButton.Click += DiagnosticsButton_Click;
+        card.Controls.Add(diagnosticsButton);
         return card;
     }
 
@@ -307,6 +311,7 @@ public partial class Form1
         {
             restoreHotkey?.Dispose();
             components.Dispose();
+            diagnostics?.Dispose();
         }
 
         base.Dispose(disposing);

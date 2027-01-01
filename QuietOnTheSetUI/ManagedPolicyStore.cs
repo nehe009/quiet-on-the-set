@@ -28,6 +28,9 @@ internal static class ManagedPolicyStore
         }
     }
     private static string PolicyPath => Path.Combine(DirectoryPath, "policy.json");
+    public static string ServiceLogPath => Path.Combine(DirectoryPath, "audio-service.jsonl");
+
+    public static IDisposable ProtectLogDirectory() => OpenProtectedDirectory(new DirectoryInfo(DirectoryPath));
 
     public static void Initialize()
     {

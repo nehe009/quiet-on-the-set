@@ -6,6 +6,51 @@ namespace QuietOnTheSet.Tests;
 public sealed class BehaviorTests
 {
     [Fact]
+    public void DiagnosticLogsAreOptInAndKeepOnlyTheCurrentAndPreviousFiles()
+    {
+        using var directory = new TemporarySettingsDirectory();
+        string path = Path.Combine(directory.Path, "audio.jsonl");
+        const int maximumBytes = 512;
+        using (var log = new DiagnosticLog(path, "test", maximumBytes: maximumBytes))
+        {
+            log.Write("discarded");
+            Assert.False(File.Exists(path));
+            log.Configure(DiagnosticLevel.Events);
+            for (int index = 0; index < 20; index++)
+            {
+                log.Write("example", new { index });
+            }
+
+            log.Configure(DiagnosticLevel.Off);
+            log.Write("discarded");
+            Assert.True(SpinWait.SpinUntil(() =>
+            {
+                try
+                {
+                    using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                    using var reader = new StreamReader(stream);
+                    return reader.ReadToEnd().Contains("loggingStopped", StringComparison.Ordinal);
+                }
+                catch (IOException)
+                {
+                    return false;
+                }
+            }, TimeSpan.FromSeconds(5)));
+        }
+
+        string[] files = Directory.GetFiles(directory.Path);
+        Assert.Equal(2, files.Length);
+        Assert.Contains(Path.ChangeExtension(path, ".previous.jsonl"), files);
+        Assert.All(files, file => Assert.InRange(new FileInfo(file).Length, 1, maximumBytes));
+        Assert.All(files.SelectMany(File.ReadLines), line =>
+        {
+            using var json = System.Text.Json.JsonDocument.Parse(line);
+            Assert.NotEqual("discarded", json.RootElement.GetProperty("kind").GetString());
+        });
+        Assert.Contains("loggingStopped", File.ReadAllText(path));
+    }
+
+    [Fact]
     public void InterfaceLanguageAndAppearanceAreOptionalAndPersistWithExistingPreferences()
     {
         using var directory = new TemporarySettingsDirectory();
@@ -37,8 +82,10 @@ public sealed class BehaviorTests
     public void ManagedPolicySharesDeviceAndOvernightLimitsWithTheDesktopApp()
     {
         var schedule = new DailySchedule(null, null, new ScheduledPeriod(true, new TimeOnly(22, 0), new TimeOnly(6, 0), 30));
-        var policy = new ManagedAudioPolicy(60, new Dictionary<string, int> { ["headphones"] = 20 }, schedule);
+        var policy = new ManagedAudioPolicy(60, new Dictionary<string, int> { ["headphones"] = 20 }, schedule,
+            DiagnosticLevel.Detailed);
         var deployed = ManagedAudioPolicy.Parse(System.Text.Json.JsonSerializer.Serialize(policy)).ToPreferences();
+        Assert.Equal(DiagnosticLevel.Detailed, deployed.Diagnostics);
         Assert.Equal(30, deployed.ResolveLimit("speakers", deployed.Maximum, false, new TimeOnly(1, 0)).Maximum);
         Assert.Equal(20, deployed.ResolveLimit("headphones", deployed.Maximum, false, new TimeOnly(1, 0)).Maximum);
         Assert.Equal(60, deployed.ResolveLimit("speakers", deployed.Maximum, false, new TimeOnly(6, 0)).Maximum);

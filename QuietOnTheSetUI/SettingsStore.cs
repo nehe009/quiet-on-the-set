@@ -17,7 +17,8 @@ internal sealed record Preferences(
     DailySchedule? Schedule = null,
     string? InterfaceLanguage = null,
     string? Appearance = null,
-    bool UseTwelveHourClock = false)
+    bool UseTwelveHourClock = false,
+    DiagnosticLevel Diagnostics = DiagnosticLevel.Off)
 {
     public Preferences WithVolumeLock(bool locked, int selectedMaximum, bool temporaryMaximum, PasswordVerifier? password) =>
         this with
@@ -63,6 +64,7 @@ internal sealed class SettingsStore
 {
     private readonly string directory;
     private string SettingsPath => Path.Combine(directory, "settings.json");
+    public string LogsDirectory => Path.Combine(directory, "Logs");
 
     public SettingsStore(string? directory = null)
     {
@@ -76,7 +78,11 @@ internal sealed class SettingsStore
         {
             var preferences = JsonSerializer.Deserialize<Preferences>(File.ReadAllText(SettingsPath))
                 ?? throw new JsonException("The settings file is empty.");
-            return preferences with { Maximum = Math.Clamp(preferences.Maximum, 0, 100) };
+            return preferences with
+            {
+                Maximum = Math.Clamp(preferences.Maximum, 0, 100),
+                Diagnostics = Enum.IsDefined(preferences.Diagnostics) ? preferences.Diagnostics : DiagnosticLevel.Off
+            };
         }
 
         if (!Directory.Exists(directory))

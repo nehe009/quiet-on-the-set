@@ -10,6 +10,8 @@ public partial class Form1 : Form
     private readonly SettingsStore settingsStore;
     private readonly WindowsAudio audio;
     private readonly AppTheme theme;
+    private readonly DiagnosticLog diagnostics;
+    private readonly AudioTrace audioTrace;
     private readonly System.Windows.Forms.Timer audioTimer;
     private readonly ContextMenuStrip trayMenu;
     private readonly ToolStripLabel trayOutput;
@@ -43,8 +45,11 @@ public partial class Form1 : Form
         InitializeComponent();
         this.settingsStore = settingsStore;
         this.audio = audio;
+        diagnostics = new DiagnosticLog(Path.Combine(settingsStore.LogsDirectory, "audio.jsonl"), "desktop");
+        audioTrace = new AudioTrace(diagnostics);
         resolveActiveLimit = ResolveActiveLimit;
         preferences = initialPreferences;
+        diagnostics.Configure(preferences.Diagnostics);
         strings = new UiText(preferences.InterfaceLanguage);
         locked = preferences.Locked || options.Lock;
         startHidden = preferences.StartMinimized || options.Minimize;
@@ -86,7 +91,11 @@ public partial class Form1 : Form
         footerLabel.Text = $"v{Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)}";
 
         FormClosing += HandleClosing;
-        FormClosed += (_, _) => audio.DefaultOutputChanged -= QueueAudioRefresh;
+        FormClosed += (_, _) =>
+        {
+            audio.DefaultOutputChanged -= QueueAudioRefresh;
+            diagnostics.Write("appClosed");
+        };
         Resize += (_, _) =>
         {
             if (WindowState == FormWindowState.Minimized && Visible)
@@ -132,6 +141,7 @@ public partial class Form1 : Form
         }
         catch (Exception exception) when (SettingsStore.IsSettingsError(exception))
         {
+            diagnostics.Write("preferencesSaveFailed", new { hresult = $"0x{exception.HResult:X8}" });
             MessageBox.Show(this, strings["SaveError"], Text,
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return false;
@@ -142,6 +152,7 @@ public partial class Form1 : Form
     {
         WatchManagedService();
         AudioReading? reading = audio.ReadVolume(resolveActiveLimit);
+        audioTrace.Observe(reading, audio.LastFailure);
         activeOutput = reading?.Output;
         string displayed = reading is { } sample ? strings.Percent(sample.Volume) : "—";
         if (currentVolumeLabel.Text != displayed)
@@ -199,6 +210,7 @@ public partial class Form1 : Form
             if (managedState != state)
             {
                 managedState = state;
+                diagnostics.Write("managedServiceState", new { state = state?.ToString() ?? "notInstalled" });
                 RenderState();
             }
         }
@@ -232,17 +244,32 @@ public partial class Form1 : Form
         if (dialog.ShowDialog(this) == DialogResult.OK && !locked &&
             SavePreferences(preferences with { Schedule = dialog.Schedule, UseTwelveHourClock = dialog.UseTwelveHours }))
         {
+            diagnostics.Write("scheduleSaved");
             RefreshVolume();
         }
     }
 
     private void ManagedServiceButton_Click(object? sender, EventArgs e)
     {
-        var snapshot = new ManagedAudioPolicy(volumeTrackBar.Value, preferences.DeviceMaximums, preferences.Schedule);
-        using var dialog = new ManagedServiceDialog(strings, theme, snapshot, preferences.UseTwelveHourClock);
+        var snapshot = new ManagedAudioPolicy(volumeTrackBar.Value, preferences.DeviceMaximums, preferences.Schedule,
+            preferences.Diagnostics);
+        using var dialog = new ManagedServiceDialog(strings, theme, snapshot, preferences.UseTwelveHourClock, diagnostics);
         dialog.ShowDialog(this);
         nextManagedCheck = 0;
         RefreshVolume();
+    }
+
+    private void DiagnosticsButton_Click(object? sender, EventArgs e)
+    {
+        using var dialog = new DiagnosticsDialog(strings, theme, settingsStore.LogsDirectory, preferences.Diagnostics,
+            diagnostics.HasWriteError);
+        if (dialog.ShowDialog(this) == DialogResult.OK && dialog.SelectedLevel != preferences.Diagnostics &&
+            SavePreferences(preferences with { Diagnostics = dialog.SelectedLevel }))
+        {
+            diagnostics.Configure(preferences.Diagnostics);
+            audioTrace.Reset();
+            RefreshVolume();
+        }
     }
 
     private void ConfigureOutputButton_Click(object? sender, EventArgs e)
@@ -258,6 +285,10 @@ public partial class Form1 : Form
         if (dialog.ShowDialog(this) == DialogResult.OK && !locked &&
             SavePreferences(preferences.WithDeviceMaximum(output.Id, dialog.DeviceMaximum)))
         {
+            diagnostics.Write("outputLimitSaved", new
+            {
+                endpoint = AudioDiagnostics.DeviceReference(output.Id), maximumPercent = dialog.DeviceMaximum
+            });
             RefreshVolume();
         }
     }
@@ -301,6 +332,7 @@ public partial class Form1 : Form
         }
 
         locked = locking;
+        diagnostics.Write("lockChanged", new { locked });
         passwordTextBox.Clear();
         confirmPasswordTextBox.Clear();
         RenderState();
@@ -380,6 +412,7 @@ public partial class Form1 : Form
             appearancePicker.Items.Clear();
             appearancePicker.Items.AddRange([strings["SystemAppearance"], strings["LightAppearance"], strings["DarkAppearance"]]);
             appearanceNote.Text = strings["AppearanceRestart"];
+            diagnosticsButton.Text = strings["DiagnosticsButton"];
             trayShow.Text = strings["Show"];
             trayExit.Text = strings["Exit"];
             UpdateMaximumLabel();

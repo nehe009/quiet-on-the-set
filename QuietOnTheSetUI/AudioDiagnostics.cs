@@ -78,7 +78,7 @@ internal static class AudioDiagnostics
                 string endpoint = DeviceReference(sample.Output.Id);
                 endpoints.Add(endpoint);
                 endpointSamples++;
-                bool set = VolumeLimit.NeedsCorrection(sample.VolumeBefore, options.Maximum);
+                bool set = sample.CorrectionAttempted;
                 if (set)
                 {
                     correctionSamples++;
@@ -122,9 +122,9 @@ internal static class AudioDiagnostics
 
     private static void Write<T>(StreamWriter log, T record) => log.WriteLine(JsonSerializer.Serialize(record));
 
-    private static double? Percent(float level) => float.IsFinite(level) ? Math.Round(level * 100d, 3) : null;
+    internal static double? Percent(float level) => float.IsFinite(level) ? Math.Round(level * 100d, 6) : null;
 
-    private static string DeviceReference(string id) =>
+    internal static string DeviceReference(string id) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id.ToUpperInvariant())))[..24];
 
     private static string FormatHResult(int hresult) => $"0x{hresult:X8}";
