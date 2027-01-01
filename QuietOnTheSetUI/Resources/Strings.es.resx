@@ -1,0 +1,195 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <data name="Output" xml:space="preserve">
+    <value>Salida de audio</value>
+  </data>
+  <data name="DefaultOutput" xml:space="preserve">
+    <value>Salida de audio predeterminada</value>
+  </data>
+  <data name="NoOutput" xml:space="preserve">
+    <value>Sin salida de audio</value>
+  </data>
+  <data name="CurrentVolume" xml:space="preserve">
+    <value>Volumen actual</value>
+  </data>
+  <data name="EffectiveLimit" xml:space="preserve">
+    <value>Límite aplicado</value>
+  </data>
+  <data name="SelectedLimit" xml:space="preserve">
+    <value>Límite seleccionado</value>
+  </data>
+  <data name="GeneralLimit" xml:space="preserve">
+    <value>Límite general</value>
+  </data>
+  <data name="DeviceLimit" xml:space="preserve">
+    <value>Límite de esta salida</value>
+  </data>
+  <data name="SessionLimit" xml:space="preserve">
+    <value>Límite de la sesión</value>
+  </data>
+  <data name="ScheduleLimit" xml:space="preserve">
+    <value>Horario de {0}</value>
+  </data>
+  <data name="ConfigureOutput" xml:space="preserve">
+    <value>Límite por salida…</value>
+  </data>
+  <data name="ConfigureSchedule" xml:space="preserve">
+    <value>Horarios…</value>
+  </data>
+  <data name="LockControls" xml:space="preserve">
+    <value>Bloqueo de volumen</value>
+  </data>
+  <data name="PasswordOptional" xml:space="preserve">
+    <value>Contraseña (opcional)</value>
+  </data>
+  <data name="Password" xml:space="preserve">
+    <value>Contraseña</value>
+  </data>
+  <data name="ConfirmPassword" xml:space="preserve">
+    <value>Confirma la contraseña</value>
+  </data>
+  <data name="ShowPassword" xml:space="preserve">
+    <value>Mostrar contraseña</value>
+  </data>
+  <data name="Lock" xml:space="preserve">
+    <value>Bloquear límite</value>
+  </data>
+  <data name="Unlock" xml:space="preserve">
+    <value>Desbloquear</value>
+  </data>
+  <data name="Locked" xml:space="preserve">
+    <value>Bloqueado</value>
+  </data>
+  <data name="Unlocked" xml:space="preserve">
+    <value>Desbloqueado</value>
+  </data>
+  <data name="Exit" xml:space="preserve">
+    <value>Salir</value>
+  </data>
+  <data name="Show" xml:space="preserve">
+    <value>Abrir ventana</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Preferencias</value>
+  </data>
+  <data name="AutoStart" xml:space="preserve">
+    <value>Abrir al iniciar sesión</value>
+  </data>
+  <data name="StartInBackground" xml:space="preserve">
+    <value>Iniciar en segundo plano</value>
+  </data>
+  <data name="HideNotifications" xml:space="preserve">
+    <value>Ocultar avisos de la bandeja</value>
+  </data>
+  <data name="HideTrayIcon" xml:space="preserve">
+    <value>Ocultar icono de la bandeja</value>
+  </data>
+  <data name="ShortcutUnavailable" xml:space="preserve">
+    <value>Atajo no disponible</value>
+  </data>
+  <data name="RestoreShortcut" xml:space="preserve">
+    <value>Abrir con {0}</value>
+  </data>
+  <data name="RestoreKeys" xml:space="preserve">
+    <value>Ctrl+Alt+Mayús+Q</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Idioma</value>
+  </data>
+  <data name="SystemLanguage" xml:space="preserve">
+    <value>Usar el idioma de Windows</value>
+  </data>
+  <data name="LoadError" xml:space="preserve">
+    <value>No se pudieron cargar tus preferencias. Esta sesión usará los valores predeterminados.</value>
+  </data>
+  <data name="SaveError" xml:space="preserve">
+    <value>No se pudieron guardar tus preferencias.</value>
+  </data>
+  <data name="BadVerifier" xml:space="preserve">
+    <value>Los datos de la contraseña guardada están dañados. El límite sigue bloqueado.</value>
+  </data>
+  <data name="PasswordMismatch" xml:space="preserve">
+    <value>La contraseña es incorrecta.</value>
+  </data>
+  <data name="StartupError" xml:space="preserve">
+    <value>No se pudo cambiar el inicio automático.</value>
+  </data>
+  <data name="ShortcutError" xml:space="preserve">
+    <value>{0} no está disponible. El icono seguirá visible al cerrar la ventana.</value>
+  </data>
+  <data name="AlreadyRunning" xml:space="preserve">
+    <value>Quiet on the Set ya está en ejecución.</value>
+  </data>
+  <data name="ManagedPolicyTitle" xml:space="preserve">
+    <value>Política de audio administrado</value>
+  </data>
+  <data name="ManagedPolicyError" xml:space="preserve">
+    <value>No se pudo preparar la política de audio administrado. {0}</value>
+  </data>
+  <data name="OutputDialogTitle" xml:space="preserve">
+    <value>Límite de volumen para esta salida</value>
+  </data>
+  <data name="SeparateOutputLimit" xml:space="preserve">
+    <value>Usar un límite propio para esta salida</value>
+  </data>
+  <data name="MaximumPercent" xml:space="preserve">
+    <value>Volumen máximo (%)</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Guardar</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="ScheduleTitle" xml:space="preserve">
+    <value>Horarios de volumen</value>
+  </data>
+  <data name="Period" xml:space="preserve">
+    <value>Franja</value>
+  </data>
+  <data name="StartTime" xml:space="preserve">
+    <value>Inicio (24 h)</value>
+  </data>
+  <data name="EndTime" xml:space="preserve">
+    <value>Fin (24 h)</value>
+  </data>
+  <data name="Morning" xml:space="preserve">
+    <value>Mañana</value>
+  </data>
+  <data name="Afternoon" xml:space="preserve">
+    <value>Tarde</value>
+  </data>
+  <data name="Night" xml:space="preserve">
+    <value>Noche</value>
+  </data>
+  <data name="ScheduleGuidance" xml:space="preserve">
+    <value>Si la hora de fin es anterior a la de inicio, la franja continúa al día siguiente.</value>
+  </data>
+  <data name="ScheduleSameTime" xml:space="preserve">
+    <value>El inicio y el fin deben ser distintos en cada franja activa.</value>
+  </data>
+  <data name="ScheduleOverlap" xml:space="preserve">
+    <value>Los horarios de las franjas activas no pueden solaparse.</value>
+  </data>
+  <data name="PeriodStart" xml:space="preserve">
+    <value>{0}: hora de inicio</value>
+  </data>
+  <data name="PeriodEnd" xml:space="preserve">
+    <value>{0}: hora de fin</value>
+  </data>
+  <data name="PeriodMaximum" xml:space="preserve">
+    <value>{0}: volumen máximo (%)</value>
+  </data>
+</root>

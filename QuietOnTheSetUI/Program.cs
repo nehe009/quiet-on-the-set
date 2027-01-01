@@ -33,10 +33,21 @@ internal static class Program
             return DiagnosticOptions.Parse(args) is { } diagnostic ? AudioDiagnostics.Run(diagnostic) : 2;
         }
 
+        var settings = new SettingsStore();
         using var instance = new Mutex(false, @"Local\QuietOnTheSetUI", out bool firstInstance);
         if (!firstInstance)
         {
-            MessageBox.Show("Quiet on the Set is already running.", "Quiet on the Set",
+            var strings = new UiText();
+            try
+            {
+                strings = new UiText(settings.Load().InterfaceLanguage);
+            }
+            catch (Exception exception) when (SettingsStore.IsSettingsError(exception))
+            {
+                // Use the Windows language if the preferences are unavailable.
+            }
+
+            MessageBox.Show(strings["AlreadyRunning"], "Quiet on the Set",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
             return 0;
         }
@@ -44,7 +55,7 @@ internal static class Program
         ApplicationConfiguration.Initialize();
         var options = LaunchOptions.Parse(args);
         using var audio = new WindowsAudio();
-        using var form = new Form1(new SettingsStore(), audio, options);
+        using var form = new Form1(settings, audio, options);
         using var context = new ApplicationContext();
 
         form.FormClosed += (_, _) => context.ExitThread();
@@ -71,7 +82,9 @@ internal static class Program
         {
             if (Environment.UserInteractive)
             {
-                MessageBox.Show(exception.Message, "Quiet on the Set managed policy", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                var strings = new UiText();
+                MessageBox.Show(strings.Format("ManagedPolicyError", exception.Message), strings["ManagedPolicyTitle"],
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
 
             return 1;

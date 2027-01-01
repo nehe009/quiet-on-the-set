@@ -7,15 +7,17 @@ The release target is Windows 10 (22H2) and Windows 11 on x64. The self-containe
 ## Use
 
 1. Start `QuietOnTheSetUI.exe` and choose a maximum on the slider.
-2. Leave both password fields empty or enter the same password in both fields. Select **Lock**.
+2. Leave both password fields empty or enter the same password in both fields. Select **Lock limit**.
 3. To change the limit or exit, unlock the app first. If you set a password, enter it in both fields and select **Unlock**.
-4. Close or minimize the window to leave it running in the tray. Double-click the icon or select **Show** to reopen it.
+4. Close or minimize the window to leave it running in the tray. Double-click the icon or select **Open window** to reopen it.
+
+Choose **English**, **Español**, or **Follow Windows** under **Preferences → Language**. The language changes immediately and is saved for the next launch.
 
 The app corrects volume changes after Windows applies them. The limit applies while the app is running. A password controls unlocking from the app and is stored as a salted verifier. New preferences are saved in `%LOCALAPPDATA%\QuietOnTheSetUI\settings.json`. On first launch, the app imports compatible legacy preferences from that folder when available. The legacy configuration file is retained.
 
 ### Output limits and tray status
 
-Select **Configure Output Limit…** while unlocked to save a separate maximum for the output shown in the dialog. Clear **Use a separate limit for this output** and save to restore the general limit for that output. Windows can distinguish two outputs that have the same display name. A saved limit follows the Windows output that was selected when the dialog opened.
+Select **Output limit…** while unlocked to save a separate maximum for the output shown in the dialog. Clear **Set a separate limit for this output** and save to restore the general limit for that output. Windows can distinguish two outputs that have the same display name. A saved limit follows the Windows output that was selected when the dialog opened.
 
 When locked, the app applies the active output's saved limit or falls back to the general slider limit. A temporary `maxvol` overrides both until you move the general slider. Hover over the tray icon or open its menu to see the active output, lock state, and applied limit. If Windows has no default multimedia output, the tray shows **No audio output**.
 
@@ -23,7 +25,7 @@ Enable **Hide Tray Icon** if you want the app to run in the background without a
 
 ### Time-based limits
 
-While unlocked, open **Volume Schedule…** to enable and configure **Morning**, **Afternoon**, and **Night** independently. Set a start, end, and maximum for each enabled period using the local 24-hour clock. For example, **22:00–06:00** covers the night across midnight. The start is included and the end belongs to the next period or to the usual limit. Enabled periods must have different start and end times and cannot overlap.
+While unlocked, open **Schedule…** to enable and configure **Morning**, **Afternoon**, and **Night** independently. Set a start, end, and maximum for each enabled period using the local 24-hour clock. For example, **22:00–06:00** covers the night across midnight. The start is included and the end belongs to the next period or to the usual limit. Enabled periods must have different start and end times and cannot overlap.
 
 When the app is locked, a scheduled maximum can lower the general, output-specific, or temporary command-line limit. A stricter limit already in effect still applies. During gaps or disabled periods, the app uses the usual limit. At a boundary, the app updates the cap and lowers the volume if needed. The tray shows the period when it determines the applied limit.
 

@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace QuietOnTheSetUI;
 
-internal sealed record AudioOutput(string Id, string Name);
+internal sealed record AudioOutput(string Id, string? Name);
 
 internal readonly record struct AudioReading(AudioOutput Output, float Volume, VolumeSetting? AppliedLimit, float VolumeBefore);
 
@@ -126,12 +126,11 @@ internal sealed class WindowsAudio : IDisposable
         }
     }
 
-    private static string ReadOutputName(IMMDevice device)
+    private static string? ReadOutputName(IMMDevice device)
     {
-        const string fallback = "Default audio output";
         if (device.OpenPropertyStore(0, out var properties) < 0)
         {
-            return fallback;
+            return null;
         }
 
         try
@@ -148,7 +147,7 @@ internal sealed class WindowsAudio : IDisposable
                     }
                 }
 
-                return fallback;
+                return null;
             }
             finally
             {

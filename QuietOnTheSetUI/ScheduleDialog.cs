@@ -5,11 +5,14 @@ internal sealed class ScheduleDialog : Form
     private readonly PeriodEditor morning;
     private readonly PeriodEditor afternoon;
     private readonly PeriodEditor night;
+    private readonly UiText strings;
 
-    public ScheduleDialog(DailySchedule? schedule)
+    public ScheduleDialog(UiText strings, DailySchedule? schedule)
     {
-        Text = "Volume Schedule";
-        AutoScaleMode = AutoScaleMode.Font;
+        this.strings = strings;
+        Text = strings["ScheduleTitle"];
+        AutoScaleMode = AutoScaleMode.Dpi;
+        AutoScaleDimensions = new SizeF(96, 96);
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -19,22 +22,22 @@ internal sealed class ScheduleDialog : Form
         StartPosition = FormStartPosition.CenterParent;
 
         var layout = new TableLayoutPanel { AutoSize = true, Padding = new Padding(16), ColumnCount = 4 };
-        layout.Controls.Add(new Label { Text = "Period", AutoSize = true }, 0, 0);
-        layout.Controls.Add(new Label { Text = "Start (24h)", AutoSize = true }, 1, 0);
-        layout.Controls.Add(new Label { Text = "End (24h)", AutoSize = true }, 2, 0);
-        layout.Controls.Add(new Label { Text = "Maximum (%)", AutoSize = true }, 3, 0);
+        layout.Controls.Add(new Label { Text = strings["Period"], AutoSize = true }, 0, 0);
+        layout.Controls.Add(new Label { Text = strings["StartTime"], AutoSize = true }, 1, 0);
+        layout.Controls.Add(new Label { Text = strings["EndTime"], AutoSize = true }, 2, 0);
+        layout.Controls.Add(new Label { Text = strings["MaximumPercent"], AutoSize = true }, 3, 0);
 
-        morning = new PeriodEditor(layout, 1, "Morning", schedule?.Morning ?? DailySchedule.Default.Morning!);
-        afternoon = new PeriodEditor(layout, 2, "Afternoon", schedule?.Afternoon ?? DailySchedule.Default.Afternoon!);
-        night = new PeriodEditor(layout, 3, "Night", schedule?.Night ?? DailySchedule.Default.Night!);
+        morning = new PeriodEditor(strings, layout, 1, strings["Morning"], schedule?.Morning ?? DailySchedule.Default.Morning!);
+        afternoon = new PeriodEditor(strings, layout, 2, strings["Afternoon"], schedule?.Afternoon ?? DailySchedule.Default.Afternoon!);
+        night = new PeriodEditor(strings, layout, 3, strings["Night"], schedule?.Night ?? DailySchedule.Default.Night!);
 
-        var guidance = new Label { Text = "An end time before the start continues into the next day.", AutoSize = true };
+        var guidance = new Label { Text = strings["ScheduleGuidance"], AutoSize = true, MaximumSize = new Size(390, 0) };
         layout.Controls.Add(guidance, 0, 4);
         layout.SetColumnSpan(guidance, 4);
 
-        var save = new Button { Text = "Save", AutoSize = true };
+        var save = new Button { Text = strings["Save"], AutoSize = true };
         save.Click += (_, _) => SaveSchedule();
-        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, AutoSize = true };
+        var cancel = new Button { Text = strings["Cancel"], DialogResult = DialogResult.Cancel, AutoSize = true };
         var actions = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right };
         actions.Controls.AddRange([save, cancel]);
         layout.Controls.Add(actions, 0, 5);
@@ -54,14 +57,14 @@ internal sealed class ScheduleDialog : Form
         ScheduledPeriod[] periods = [first, second, third];
         if (periods.Any(period => period.Enabled && period.Start == period.End))
         {
-            MessageBox.Show(this, "Choose different start and end times for each enabled period.", Text,
+            MessageBox.Show(this, strings["ScheduleSameTime"], Text,
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
         if (first.Overlaps(second) || first.Overlaps(third) || second.Overlaps(third))
         {
-            MessageBox.Show(this, "Choose times that do not overlap between enabled periods.", Text,
+            MessageBox.Show(this, strings["ScheduleOverlap"], Text,
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
@@ -77,14 +80,14 @@ internal sealed class ScheduleDialog : Form
         private readonly DateTimePicker end;
         private readonly NumericUpDown maximum;
 
-        public PeriodEditor(TableLayoutPanel layout, int row, string name, ScheduledPeriod period)
+        public PeriodEditor(UiText strings, TableLayoutPanel layout, int row, string name, ScheduledPeriod period)
         {
             enabled = new CheckBox { Text = name, Checked = period.Enabled, AutoSize = true };
-            start = CreateTimePicker($"{name} start", period.Start);
-            end = CreateTimePicker($"{name} end", period.End);
+            start = CreateTimePicker(strings.Format("PeriodStart", name), period.Start);
+            end = CreateTimePicker(strings.Format("PeriodEnd", name), period.End);
             maximum = new NumericUpDown
             {
-                AccessibleName = $"{name} maximum volume percentage",
+                AccessibleName = strings.Format("PeriodMaximum", name),
                 Minimum = 0,
                 Maximum = 100,
                 Value = Math.Clamp(period.Maximum, 0, 100),

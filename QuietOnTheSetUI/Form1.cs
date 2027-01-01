@@ -11,6 +11,7 @@ public partial class Form1 : Form
     private readonly ContextMenuStrip trayMenu;
     private readonly ToolStripLabel trayOutput;
     private readonly ToolStripLabel trayStatus;
+    private readonly ToolStripMenuItem trayShow;
     private readonly ToolStripMenuItem trayLock;
     private readonly ToolStripMenuItem trayExit;
     private readonly Icon unlockedIcon;
@@ -19,6 +20,7 @@ public partial class Form1 : Form
     private readonly bool quietForSession;
     private readonly Func<string, VolumeSetting?> resolveActiveLimit;
     private Preferences preferences;
+    private UiText strings = new();
     private AudioOutput? activeOutput;
     private RestoreHotkey? restoreHotkey;
     private bool locked;
@@ -35,6 +37,7 @@ public partial class Form1 : Form
         this.audio = audio;
         resolveActiveLimit = ResolveActiveLimit;
         preferences = LoadPreferences();
+        strings = new UiText(preferences.InterfaceLanguage);
         locked = preferences.Locked || options.Lock;
         startHidden = preferences.StartMinimized || options.Minimize;
         quietForSession = options.Quiet;
@@ -50,16 +53,19 @@ public partial class Form1 : Form
 
         unlockedIcon = LoadIcon("CircleNote");
         lockedIcon = LoadIcon("CircleCrossNote");
-        trayMenu = new ContextMenuStrip(components!);
+        trayMenu = new ContextMenuStrip(components);
         trayOutput = new ToolStripLabel();
         trayStatus = new ToolStripLabel();
         trayMenu.Items.AddRange([trayOutput, trayStatus, new ToolStripSeparator()]);
-        trayMenu.Items.Add("Show", null, (_, _) => ShowWindow());
-        trayLock = new ToolStripMenuItem("Lock", null, (_, _) => ToggleLock());
-        trayExit = new ToolStripMenuItem("Exit", null, (_, _) => ExitIfUnlocked());
-        trayMenu.Items.AddRange([trayLock, trayExit]);
-        notifyIcon1.ContextMenuStrip = trayMenu;
-        notifyIcon1.BalloonTipTitle = Text;
+        trayShow = new ToolStripMenuItem();
+        trayShow.Click += (_, _) => ShowWindow();
+        trayLock = new ToolStripMenuItem();
+        trayLock.Click += (_, _) => ToggleLock();
+        trayExit = new ToolStripMenuItem();
+        trayExit.Click += (_, _) => ExitIfUnlocked();
+        trayMenu.Items.AddRange([trayShow, trayLock, trayExit]);
+        trayIcon.ContextMenuStrip = trayMenu;
+        trayIcon.BalloonTipTitle = Text;
         volumeTrackBar.Value = options.Maximum ?? preferences.Maximum;
         usingLaunchMaximum = options.Maximum.HasValue;
         volumeTrackBar.ValueChanged += (_, _) =>
@@ -67,7 +73,6 @@ public partial class Form1 : Form
             usingLaunchMaximum = false;
             UpdateMaximumLabel();
         };
-        UpdateMaximumLabel();
         currentVolumeLabel.Text = "—";
         footerLabel.Text = $"v{Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)}";
 
@@ -81,8 +86,9 @@ public partial class Form1 : Form
             }
         };
 
-        audioTimer = new System.Windows.Forms.Timer(components!) { Interval = 100 };
+        audioTimer = new System.Windows.Forms.Timer(components) { Interval = 100 };
         audioTimer.Tick += (_, _) => RefreshVolume();
+        ApplyLanguage();
         RenderState();
     }
 
@@ -115,7 +121,7 @@ public partial class Form1 : Form
         }
         catch (Exception exception) when (SettingsStore.IsSettingsError(exception))
         {
-            MessageBox.Show("Your preferences could not be loaded. This session will start with the defaults.",
+            MessageBox.Show(strings["LoadError"],
                 Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return new Preferences();
         }
@@ -131,7 +137,7 @@ public partial class Form1 : Form
         }
         catch (Exception exception) when (SettingsStore.IsSettingsError(exception))
         {
-            MessageBox.Show(this, "Your preferences could not be saved.", Text,
+            MessageBox.Show(this, strings["SaveError"], Text,
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return false;
         }
@@ -141,25 +147,26 @@ public partial class Form1 : Form
     {
         AudioReading? reading = audio.ReadVolume(resolveActiveLimit);
         activeOutput = reading?.Output;
-        string displayed = reading is { } sample ? $"{sample.Volume:P0}" : "—";
+        string displayed = reading is { } sample ? strings.Percent(sample.Volume) : "—";
         if (currentVolumeLabel.Text != displayed)
         {
             currentVolumeLabel.Text = displayed;
         }
 
         bool hasOutput = activeOutput is not null;
-        label4.Text = hasOutput ? "Current Volume" : "No audio output";
         configureOutputButton.Enabled = hasOutput && !locked;
 
-        string outputName = activeOutput?.Name ?? "No audio output";
+        string outputName = activeOutput is { } output ? GetOutputName(output) : strings["NoOutput"];
         VolumeSetting selected = reading?.AppliedLimit ?? ResolveSelectedLimit(activeOutput?.Id);
-        outputStatusLabel.Text = hasOutput ? $"{DescribeLimit(selected)} · {outputName}" : outputName;
+        outputStatusLabel.Text = outputName;
+        effectiveLimitLabel.Text = hasOutput ? strings.Percent(selected.Maximum / 100d) : "—";
+        limitSourceLabel.Text = hasOutput ? DescribeLimit(selected) : string.Empty;
 
         trayOutput.Text = ShortenStatus(outputName, 75);
         trayStatus.Text = reading?.AppliedLimit is { } limit
-            ? $"Locked · {DescribeLimit(limit)}"
-            : locked ? "Locked" : "Unlocked";
-        notifyIcon1.Text = ShortenStatus($"{trayStatus.Text} · {outputName}", 63);
+            ? $"{strings["Locked"]} · {strings.Percent(limit.Maximum / 100d)} · {DescribeLimit(limit)}"
+            : strings[locked ? "Locked" : "Unlocked"];
+        trayIcon.Text = ShortenStatus($"{trayStatus.Text} · {outputName}", 63);
     }
 
     private static string ShortenStatus(string text, int maximumLength)
@@ -175,12 +182,14 @@ public partial class Form1 : Form
     private VolumeSetting ResolveSelectedLimit(string? deviceId) => preferences.ResolveLimit(deviceId,
         volumeTrackBar.Value, usingLaunchMaximum, TimeOnly.FromDateTime(DateTime.Now));
 
-    private static string DescribeLimit(VolumeSetting limit) => limit.Source switch
+    private string GetOutputName(AudioOutput output) => output.Name ?? strings["DefaultOutput"];
+
+    private string DescribeLimit(VolumeSetting limit) => limit.Source switch
     {
-        LimitSource.Device => $"Device limit {limit.Maximum}%",
-        LimitSource.Session => $"Session limit {limit.Maximum}%",
-        LimitSource.Schedule => $"{limit.Period} limit {limit.Maximum}%",
-        _ => $"General limit {limit.Maximum}%"
+        LimitSource.Device => strings["DeviceLimit"],
+        LimitSource.Session => strings["SessionLimit"],
+        LimitSource.Schedule when limit.Period is { } period => strings.Format("ScheduleLimit", strings[period.ToString()]),
+        _ => strings["GeneralLimit"]
     };
 
     private void ScheduleButton_Click(object? sender, EventArgs e)
@@ -190,7 +199,7 @@ public partial class Form1 : Form
             return;
         }
 
-        using var dialog = new ScheduleDialog(preferences.Schedule);
+        using var dialog = new ScheduleDialog(strings, preferences.Schedule);
         if (dialog.ShowDialog(this) == DialogResult.OK && !locked &&
             SavePreferences(preferences with { Schedule = dialog.Schedule }))
         {
@@ -206,7 +215,8 @@ public partial class Form1 : Form
             return;
         }
 
-        using var dialog = new DeviceLimitDialog(output.Name, volumeTrackBar.Value, preferences.GetDeviceMaximum(output.Id));
+        using var dialog = new DeviceLimitDialog(strings, GetOutputName(output), volumeTrackBar.Value,
+            preferences.GetDeviceMaximum(output.Id));
         if (dialog.ShowDialog(this) == DialogResult.OK && !locked &&
             SavePreferences(preferences.WithDeviceMaximum(output.Id, dialog.DeviceMaximum)))
         {
@@ -239,9 +249,7 @@ public partial class Form1 : Form
             bool? matches = verifier.Verify(password);
             if (matches != true)
             {
-                ShowPasswordError(matches is null
-                    ? "The saved password verifier is damaged. The volume limit remains locked."
-                    : "The password does not match.");
+                ShowPasswordError(strings[matches is null ? "BadVerifier" : "PasswordMismatch"]);
                 return;
             }
         }
@@ -269,38 +277,103 @@ public partial class Form1 : Form
         passwordTextBox.Enabled = canEnterPassword;
         confirmPasswordTextBox.Enabled = canEnterPassword;
         showPasswordCheckbox.Enabled = canEnterPassword;
-        lockButton.Text = locked ? "Unlock" : "Lock";
+        lockButton.Text = strings[locked ? "Unlock" : "Lock"];
+        passwordLabel.Text = strings[locked ? "Password" : "PasswordOptional"];
+        passwordTextBox.AccessibleName = passwordLabel.Text;
+        lockStatusLabel.Text = strings[locked ? "Locked" : "Unlocked"];
+        lockStatusLabel.BackColor = SystemInformation.HighContrast ? SystemColors.Highlight
+            : locked ? Color.FromArgb(220, 242, 232) : Color.FromArgb(228, 235, 245);
+        lockStatusLabel.ForeColor = SystemInformation.HighContrast ? SystemColors.HighlightText
+            : locked ? Color.FromArgb(21, 94, 68) : Color.FromArgb(39, 63, 102);
+        effectiveLimitCaption.Text = strings[locked ? "EffectiveLimit" : "SelectedLimit"];
         exitButton.Enabled = !locked;
         trayExit.Enabled = !locked;
         trayLock.Text = lockButton.Text;
         trayLock.Enabled = !locked || preferences.Password is null;
         bool canChangePreferences = !locked || preferences.Password is null;
-        checkBox1.Enabled = canChangePreferences && startupSettingAvailable;
-        checkBox2.Enabled = canChangePreferences;
-        checkBox3.Enabled = canChangePreferences;
+        startupCheckBox.Enabled = canChangePreferences && startupSettingAvailable;
+        startMinimizedCheckBox.Enabled = canChangePreferences;
+        hideNotificationsCheckBox.Enabled = canChangePreferences;
         hideTrayIconCheckBox.Enabled = canChangePreferences;
         hideTrayIconCheckBox.Checked = restoreHotkey is not null;
+        restoreShortcutLabel.Visible = preferences.HideTrayIcon || restoreHotkey is not null;
         restoreShortcutLabel.Text = preferences.HideTrayIcon && restoreHotkey is null
-            ? "Shortcut unavailable"
-            : RestoreHotkey.Shortcut;
+            ? strings["ShortcutUnavailable"]
+            : strings.Format("RestoreShortcut", strings["RestoreKeys"]);
         scheduleButton.Enabled = !locked;
-        checkBox1.Checked = startAutomatically;
-        checkBox2.Checked = preferences.StartMinimized;
-        checkBox3.Checked = preferences.HideNotifications;
+        startupCheckBox.Checked = startAutomatically;
+        startMinimizedCheckBox.Checked = preferences.StartMinimized;
+        hideNotificationsCheckBox.Checked = preferences.HideNotifications;
+        languagePicker.SelectedIndex = preferences.InterfaceLanguage switch { "en" => 1, "es" => 2, _ => 0 };
         Icon = locked ? lockedIcon : unlockedIcon;
-        notifyIcon1.Icon = Icon;
+        trayIcon.Icon = Icon;
         UpdateLockButton();
         rendering = false;
     }
 
+    private void ApplyLanguage()
+    {
+        rendering = true;
+        SuspendLayout();
+        try
+        {
+            outputCaption.Text = strings["Output"];
+            currentVolumeCaption.Text = strings["CurrentVolume"];
+            generalLimitCaption.Text = strings["GeneralLimit"];
+            volumeTrackBar.AccessibleName = generalLimitCaption.Text;
+            configureOutputButton.Text = strings["ConfigureOutput"];
+            scheduleButton.Text = strings["ConfigureSchedule"];
+            lockSectionLabel.Text = strings["LockControls"];
+            confirmPasswordLabel.Text = strings["ConfirmPassword"];
+            confirmPasswordTextBox.AccessibleName = confirmPasswordLabel.Text;
+            showPasswordCheckbox.Text = strings["ShowPassword"];
+            exitButton.Text = strings["Exit"];
+            settingsSectionLabel.Text = strings["Settings"];
+            startupCheckBox.Text = strings["AutoStart"];
+            startMinimizedCheckBox.Text = strings["StartInBackground"];
+            hideNotificationsCheckBox.Text = strings["HideNotifications"];
+            hideTrayIconCheckBox.Text = strings["HideTrayIcon"];
+            languageLabel.Text = strings["Language"];
+            languagePicker.AccessibleName = languageLabel.Text;
+            languagePicker.Items.Clear();
+            languagePicker.Items.AddRange([strings["SystemLanguage"], "English", "Español"]);
+            trayShow.Text = strings["Show"];
+            trayExit.Text = strings["Exit"];
+            UpdateMaximumLabel();
+        }
+        finally
+        {
+            ResumeLayout(performLayout: true);
+            rendering = false;
+        }
+    }
+
+    private void LanguagePicker_SelectedIndexChanged(object? sender, EventArgs e)
+    {
+        if (rendering || languagePicker.SelectedIndex < 0)
+        {
+            return;
+        }
+
+        string? selected = languagePicker.SelectedIndex switch { 1 => "en", 2 => "es", _ => null };
+        if (SavePreferences(preferences with { InterfaceLanguage = selected }))
+        {
+            strings = new UiText(selected);
+            ApplyLanguage();
+            RefreshVolume();
+        }
+
+        RenderState();
+    }
+
     private void HideWindow(bool showNotification)
     {
-        notifyIcon1.Visible = restoreHotkey is null;
+        trayIcon.Visible = restoreHotkey is null;
         Hide();
-        if (notifyIcon1.Visible && showNotification && !quietForSession && !preferences.HideNotifications)
+        if (trayIcon.Visible && showNotification && !quietForSession && !preferences.HideNotifications)
         {
-            notifyIcon1.BalloonTipText = $"{trayStatus.Text}\n{trayOutput.Text}";
-            notifyIcon1.ShowBalloonTip(1000);
+            trayIcon.BalloonTipText = $"{trayStatus.Text}\n{trayOutput.Text}";
+            trayIcon.ShowBalloonTip(1000);
         }
     }
 
@@ -309,7 +382,7 @@ public partial class Form1 : Form
         WindowState = FormWindowState.Normal;
         Show();
         Activate();
-        notifyIcon1.Visible = false;
+        trayIcon.Visible = false;
     }
 
     private void HandleClosing(object? sender, FormClosingEventArgs e)
@@ -347,13 +420,12 @@ public partial class Form1 : Form
         passwordTextBox.Focus();
     }
 
-    private void UpdateMaximumLabel() => maxVolumeLabel.Text = $"{volumeTrackBar.Value}%";
+    private void UpdateMaximumLabel() => maxVolumeLabel.Text = strings.Percent(volumeTrackBar.Value / 100d);
 
     private void LockButton_Click(object? sender, EventArgs e) => ToggleLock();
     private void ExitButton_Click(object? sender, EventArgs e) => ExitIfUnlocked();
-    private void NotifyIcon1_MouseDoubleClick(object? sender, MouseEventArgs e) => ShowWindow();
-    private void PasswordTextBox_TextChanged(object? sender, EventArgs e) => UpdateLockButton();
-    private void ConfirmPasswordTextBox_TextChanged(object? sender, EventArgs e) => UpdateLockButton();
+    private void NotifyIcon_MouseDoubleClick(object? sender, MouseEventArgs e) => ShowWindow();
+    private void PasswordTextChanged(object? sender, EventArgs e) => UpdateLockButton();
 
     private void ShowPasswordCheckbox_CheckedChanged(object? sender, EventArgs e)
     {
@@ -361,7 +433,7 @@ public partial class Form1 : Form
         confirmPasswordTextBox.UseSystemPasswordChar = !showPasswordCheckbox.Checked;
     }
 
-    private void CheckBox1_CheckedChanged(object? sender, EventArgs e)
+    private void StartupCheckBox_CheckedChanged(object? sender, EventArgs e)
     {
         if (rendering)
         {
@@ -370,28 +442,28 @@ public partial class Form1 : Form
 
         try
         {
-            StartupRegistration.SetEnabled(checkBox1.Checked);
-            startAutomatically = checkBox1.Checked;
+            StartupRegistration.SetEnabled(startupCheckBox.Checked);
+            startAutomatically = startupCheckBox.Checked;
         }
         catch (Exception exception) when (IsRegistryError(exception))
         {
-            MessageBox.Show(this, "Startup registration could not be changed.", Text,
+            MessageBox.Show(this, strings["StartupError"], Text,
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
             RenderState();
         }
     }
 
-    private void CheckBox2_CheckedChanged(object? sender, EventArgs e)
+    private void StartMinimizedCheckBox_CheckedChanged(object? sender, EventArgs e)
     {
-        if (!rendering && !SavePreferences(preferences with { StartMinimized = checkBox2.Checked }))
+        if (!rendering && !SavePreferences(preferences with { StartMinimized = startMinimizedCheckBox.Checked }))
         {
             RenderState();
         }
     }
 
-    private void CheckBox3_CheckedChanged(object? sender, EventArgs e)
+    private void HideNotificationsCheckBox_CheckedChanged(object? sender, EventArgs e)
     {
-        if (!rendering && !SavePreferences(preferences with { HideNotifications = checkBox3.Checked }))
+        if (!rendering && !SavePreferences(preferences with { HideNotifications = hideNotificationsCheckBox.Checked }))
         {
             RenderState();
         }
@@ -411,7 +483,7 @@ public partial class Form1 : Form
             if (candidate is null)
             {
                 RenderState();
-                MessageBox.Show(this, $"{RestoreHotkey.Shortcut} is unavailable. The tray icon will stay enabled.",
+                MessageBox.Show(this, strings.Format("ShortcutError", strings["RestoreKeys"]),
                     Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }

@@ -1,0 +1,26 @@
+using System.Globalization;
+using System.Resources;
+
+namespace QuietOnTheSetUI;
+
+internal sealed class UiText
+{
+    private static readonly ResourceManager Strings = new("QuietOnTheSetUI.Resources.Strings", typeof(UiText).Assembly);
+
+    public UiText(string? language = null)
+    {
+        CultureInfo windowsCulture = CultureInfo.CurrentUICulture;
+        string selected = language is "en" or "es" ? language : windowsCulture.TwoLetterISOLanguageName;
+        Culture = selected == windowsCulture.TwoLetterISOLanguageName && (selected is "en" or "es")
+            ? windowsCulture
+            : CultureInfo.GetCultureInfo(selected == "es" ? "es-ES" : "en-US");
+    }
+
+    private CultureInfo Culture { get; }
+
+    public string this[string key] => Strings.GetString(key, Culture) ?? key;
+
+    public string Format(string key, params object[] arguments) => string.Format(Culture, this[key], arguments);
+
+    public string Percent(double ratio) => ratio.ToString("P0", Culture);
+}

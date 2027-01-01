@@ -5,6 +5,22 @@ namespace QuietOnTheSet.Tests;
 
 public sealed class BehaviorTests
 {
+    [Fact]
+    public void InterfaceLanguageIsOptionalAndPersistsWithExistingPreferences()
+    {
+        using var directory = new TemporarySettingsDirectory();
+        File.WriteAllText(Path.Combine(directory.Path, "settings.json"), """{"Maximum":40,"Locked":true}""");
+        var store = new SettingsStore(directory.Path);
+        Preferences previous = store.Load();
+        Assert.Null(previous.InterfaceLanguage);
+
+        store.Save(previous with { InterfaceLanguage = "es" });
+        Preferences saved = store.Load();
+        Assert.Equal("es", saved.InterfaceLanguage);
+        Assert.Equal(40, saved.Maximum);
+        Assert.True(saved.Locked);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(25)]

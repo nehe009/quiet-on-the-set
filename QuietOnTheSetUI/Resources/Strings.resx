@@ -1,0 +1,195 @@
+<?xml version='1.0' encoding='utf-8'?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <data name="Output" xml:space="preserve">
+    <value>Audio output</value>
+  </data>
+  <data name="DefaultOutput" xml:space="preserve">
+    <value>Default audio output</value>
+  </data>
+  <data name="NoOutput" xml:space="preserve">
+    <value>No audio output</value>
+  </data>
+  <data name="CurrentVolume" xml:space="preserve">
+    <value>Current volume</value>
+  </data>
+  <data name="EffectiveLimit" xml:space="preserve">
+    <value>Applied limit</value>
+  </data>
+  <data name="SelectedLimit" xml:space="preserve">
+    <value>Selected limit</value>
+  </data>
+  <data name="GeneralLimit" xml:space="preserve">
+    <value>General limit</value>
+  </data>
+  <data name="DeviceLimit" xml:space="preserve">
+    <value>Output limit</value>
+  </data>
+  <data name="SessionLimit" xml:space="preserve">
+    <value>Session limit</value>
+  </data>
+  <data name="ScheduleLimit" xml:space="preserve">
+    <value>{0} schedule</value>
+  </data>
+  <data name="ConfigureOutput" xml:space="preserve">
+    <value>Output limit…</value>
+  </data>
+  <data name="ConfigureSchedule" xml:space="preserve">
+    <value>Schedule…</value>
+  </data>
+  <data name="LockControls" xml:space="preserve">
+    <value>Volume lock</value>
+  </data>
+  <data name="PasswordOptional" xml:space="preserve">
+    <value>Password (optional)</value>
+  </data>
+  <data name="Password" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="ConfirmPassword" xml:space="preserve">
+    <value>Confirm password</value>
+  </data>
+  <data name="ShowPassword" xml:space="preserve">
+    <value>Show password</value>
+  </data>
+  <data name="Lock" xml:space="preserve">
+    <value>Lock limit</value>
+  </data>
+  <data name="Unlock" xml:space="preserve">
+    <value>Unlock</value>
+  </data>
+  <data name="Locked" xml:space="preserve">
+    <value>Locked</value>
+  </data>
+  <data name="Unlocked" xml:space="preserve">
+    <value>Unlocked</value>
+  </data>
+  <data name="Exit" xml:space="preserve">
+    <value>Exit</value>
+  </data>
+  <data name="Show" xml:space="preserve">
+    <value>Open window</value>
+  </data>
+  <data name="Settings" xml:space="preserve">
+    <value>Preferences</value>
+  </data>
+  <data name="AutoStart" xml:space="preserve">
+    <value>Start at sign-in</value>
+  </data>
+  <data name="StartInBackground" xml:space="preserve">
+    <value>Start in the background</value>
+  </data>
+  <data name="HideNotifications" xml:space="preserve">
+    <value>Hide tray notifications</value>
+  </data>
+  <data name="HideTrayIcon" xml:space="preserve">
+    <value>Hide tray icon</value>
+  </data>
+  <data name="ShortcutUnavailable" xml:space="preserve">
+    <value>Shortcut unavailable</value>
+  </data>
+  <data name="RestoreShortcut" xml:space="preserve">
+    <value>Reopen with {0}</value>
+  </data>
+  <data name="RestoreKeys" xml:space="preserve">
+    <value>Ctrl+Alt+Shift+Q</value>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="SystemLanguage" xml:space="preserve">
+    <value>Follow Windows</value>
+  </data>
+  <data name="LoadError" xml:space="preserve">
+    <value>Could not load your preferences. This session will use the defaults.</value>
+  </data>
+  <data name="SaveError" xml:space="preserve">
+    <value>Could not save your preferences.</value>
+  </data>
+  <data name="BadVerifier" xml:space="preserve">
+    <value>The saved password data is damaged. The limit stays locked.</value>
+  </data>
+  <data name="PasswordMismatch" xml:space="preserve">
+    <value>The password is incorrect.</value>
+  </data>
+  <data name="StartupError" xml:space="preserve">
+    <value>Could not change startup at sign-in.</value>
+  </data>
+  <data name="ShortcutError" xml:space="preserve">
+    <value>{0} is unavailable. The tray icon will stay visible when the window is closed.</value>
+  </data>
+  <data name="AlreadyRunning" xml:space="preserve">
+    <value>Quiet on the Set is already running.</value>
+  </data>
+  <data name="ManagedPolicyTitle" xml:space="preserve">
+    <value>Managed audio policy</value>
+  </data>
+  <data name="ManagedPolicyError" xml:space="preserve">
+    <value>Could not prepare the managed audio policy. {0}</value>
+  </data>
+  <data name="OutputDialogTitle" xml:space="preserve">
+    <value>Volume limit for this output</value>
+  </data>
+  <data name="SeparateOutputLimit" xml:space="preserve">
+    <value>Set a separate limit for this output</value>
+  </data>
+  <data name="MaximumPercent" xml:space="preserve">
+    <value>Maximum volume (%)</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="ScheduleTitle" xml:space="preserve">
+    <value>Daily volume schedule</value>
+  </data>
+  <data name="Period" xml:space="preserve">
+    <value>Period</value>
+  </data>
+  <data name="StartTime" xml:space="preserve">
+    <value>Start (24 h)</value>
+  </data>
+  <data name="EndTime" xml:space="preserve">
+    <value>End (24 h)</value>
+  </data>
+  <data name="Morning" xml:space="preserve">
+    <value>Morning</value>
+  </data>
+  <data name="Afternoon" xml:space="preserve">
+    <value>Afternoon</value>
+  </data>
+  <data name="Night" xml:space="preserve">
+    <value>Night</value>
+  </data>
+  <data name="ScheduleGuidance" xml:space="preserve">
+    <value>An end time earlier than the start applies to the following day.</value>
+  </data>
+  <data name="ScheduleSameTime" xml:space="preserve">
+    <value>Choose different start and end times for each enabled period.</value>
+  </data>
+  <data name="ScheduleOverlap" xml:space="preserve">
+    <value>Choose times that do not overlap between enabled periods.</value>
+  </data>
+  <data name="PeriodStart" xml:space="preserve">
+    <value>{0}: start time</value>
+  </data>
+  <data name="PeriodEnd" xml:space="preserve">
+    <value>{0}: end time</value>
+  </data>
+  <data name="PeriodMaximum" xml:space="preserve">
+    <value>{0}: maximum volume (%)</value>
+  </data>
+</root>

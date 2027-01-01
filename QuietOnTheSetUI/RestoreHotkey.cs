@@ -5,7 +5,6 @@ namespace QuietOnTheSetUI;
 
 internal sealed class RestoreHotkey : NativeWindow, IDisposable
 {
-    public const string Shortcut = "Ctrl+Alt+Shift+Q";
     private const int HotkeyId = 1;
     private const int WmHotkey = 0x0312;
     private const uint Modifiers = 0x0001 | 0x0002 | 0x0004 | 0x4000; // Alt, Ctrl, Shift, no repeat.
