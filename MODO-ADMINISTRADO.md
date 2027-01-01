@@ -17,6 +17,8 @@ El ejecutable y sus dependencias deben estar en esa ubicación protegida. La apl
 
 La política se guarda en `%ProgramData%\QuietOnTheSet.Managed\policy.json`, con acceso reservado a administradores y `SYSTEM`. El estado y el máximo aplicado se pueden consultar desde una cuenta estándar. Cuando el servicio está registrado, la interfaz muestra su estado y deja el control de volumen en manos del servicio. Puedes preparar cambios locales para publicarlos después con autorización administrativa.
 
+**Iniciar al iniciar sesión** abre la interfaz en la sesión del usuario. Se puede dejar activado junto con el arranque automático del servicio. La interfaz solo aplica su propio límite cuando Windows confirma que el servicio está desinstalado. Si el servicio está pausado, detenido o la interfaz no puede consultar su estado, el límite de escritorio queda suspendido.
+
 El nivel elegido en **Preferencias → Registro de diagnóstico…** se publica junto con los límites. El diálogo del servicio permite copiar la ruta del registro protegido. Consulta [Diagnóstico de audio](DIAGNOSTICO-WINDOWS.md) para compartirlo.
 
 ## Verificar desde una cuenta estándar

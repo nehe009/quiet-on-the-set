@@ -29,6 +29,7 @@ public partial class Form1 : Form
     private AudioOutput? activeOutput;
     private RestoreHotkey? restoreHotkey;
     private ServiceControllerStatus? managedState;
+    private bool managedStateKnown;
     private int? managedMaximum;
     private long nextManagedCheck;
     private bool locked;
@@ -167,13 +168,13 @@ public partial class Form1 : Form
         VolumeSetting selected = reading?.AppliedLimit ?? ResolveSelectedLimit(activeOutput?.Id);
         outputStatusLabel.Text = outputName;
         trayOutput.Text = ShortenStatus(outputName, 75);
-        if (managedState is { } serviceState)
+        if (!DesktopControlsVolume)
         {
             effectiveLimitLabel.Text = managedMaximum is int cap ? strings.Percent(cap / 100d) : "—";
             limitSourceLabel.Text = strings["ManagedService"];
             trayStatus.Text = managedMaximum is int maximum
-                ? $"{strings[ManagedServiceDialog.StatusKey(serviceState)]} · {strings.Percent(maximum / 100d)}"
-                : strings[ManagedServiceDialog.StatusKey(serviceState)];
+                ? $"{strings[ManagedStatusKey]} · {strings.Percent(maximum / 100d)}"
+                : strings[ManagedStatusKey];
             trayIcon.Text = ShortenStatus($"{trayStatus.Text} · {outputName}", 63);
             return;
         }
@@ -194,8 +195,14 @@ public partial class Form1 : Form
             : text[..(char.IsHighSurrogate(text[length - 1]) ? length - 1 : length)] + "…";
     }
 
+    private bool DesktopControlsVolume => managedStateKnown && managedState is null;
+
+    private string ManagedStatusKey => managedStateKnown
+        ? ManagedServiceDialog.StatusKey(managedState)
+        : "ServiceStatusUnavailable";
+
     private VolumeSetting? ResolveActiveLimit(string deviceId) =>
-        locked && managedState is null ? ResolveSelectedLimit(deviceId) : null;
+        locked && DesktopControlsVolume ? ResolveSelectedLimit(deviceId) : null;
 
     private void WatchManagedService()
     {
@@ -203,20 +210,43 @@ public partial class Form1 : Form
         if (now < nextManagedCheck) return;
         nextManagedCheck = now + 1000;
 
+        ServiceControllerStatus? state;
         try
         {
-            ServiceControllerStatus? state = ManagedServiceControl.QueryState();
-            managedMaximum = state == ServiceControllerStatus.Running ? ManagedServiceControl.QueryAppliedMaximum() : null;
-            if (managedState != state)
-            {
-                managedState = state;
-                diagnostics.Write("managedServiceState", new { state = state?.ToString() ?? "notInstalled" });
-                RenderState();
-            }
+            state = ManagedServiceControl.QueryState();
         }
-        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or UnauthorizedAccessException or IOException)
+        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or UnauthorizedAccessException or IOException or SecurityException)
         {
             managedMaximum = null;
+            if (managedStateKnown)
+            {
+                managedStateKnown = false;
+                diagnostics.Write("managedServiceState", new { state = "unavailable" });
+                RenderState();
+            }
+
+            return;
+        }
+
+        if (!managedStateKnown || managedState != state)
+        {
+            managedStateKnown = true;
+            managedState = state;
+            diagnostics.Write("managedServiceState", new { state = state?.ToString() ?? "notInstalled" });
+            RenderState();
+        }
+
+        managedMaximum = null;
+        if (state == ServiceControllerStatus.Running)
+        {
+            try
+            {
+                managedMaximum = ManagedServiceControl.QueryAppliedMaximum();
+            }
+            catch (Exception exception) when (exception is UnauthorizedAccessException or IOException or SecurityException)
+            {
+                // The service still owns enforcement when its reported limit is unavailable.
+            }
         }
     }
 
@@ -350,9 +380,10 @@ public partial class Form1 : Form
         lockButton.Text = strings[locked ? "Unlock" : "Lock"];
         passwordLabel.Text = strings[locked ? "Password" : "PasswordOptional"];
         passwordTextBox.AccessibleName = passwordLabel.Text;
-        lockStatusLabel.Text = strings[managedState is { } state ? ManagedServiceDialog.StatusKey(state) : locked ? "Locked" : "Unlocked"];
-        theme.StyleBadge(lockStatusLabel, managedState == ServiceControllerStatus.Running || (managedState is null && locked));
-        effectiveLimitCaption.Text = strings[locked || managedState is not null ? "EffectiveLimit" : "SelectedLimit"];
+        lockStatusLabel.Text = strings[DesktopControlsVolume ? locked ? "Locked" : "Unlocked" : ManagedStatusKey];
+        theme.StyleBadge(lockStatusLabel, managedStateKnown && (managedState == ServiceControllerStatus.Running ||
+            (DesktopControlsVolume && locked)));
+        effectiveLimitCaption.Text = strings[locked || !DesktopControlsVolume ? "EffectiveLimit" : "SelectedLimit"];
         exitButton.Enabled = !locked || managedState is not null;
         trayExit.Enabled = exitButton.Enabled;
         trayLock.Text = lockButton.Text;
