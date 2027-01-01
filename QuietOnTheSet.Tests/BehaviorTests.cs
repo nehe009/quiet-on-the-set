@@ -33,6 +33,33 @@ public sealed class BehaviorTests
         Assert.Equal(maximum, ManagedAudioPolicy.Parse(json).MaximumPercent);
     }
 
+    [Fact]
+    public void ManagedPolicySharesDeviceAndOvernightLimitsWithTheDesktopApp()
+    {
+        var schedule = new DailySchedule(null, null, new ScheduledPeriod(true, new TimeOnly(22, 0), new TimeOnly(6, 0), 30));
+        var policy = new ManagedAudioPolicy(60, new Dictionary<string, int> { ["headphones"] = 20 }, schedule);
+        var deployed = ManagedAudioPolicy.Parse(System.Text.Json.JsonSerializer.Serialize(policy)).ToPreferences();
+        Assert.Equal(30, deployed.ResolveLimit("speakers", deployed.Maximum, false, new TimeOnly(1, 0)).Maximum);
+        Assert.Equal(20, deployed.ResolveLimit("headphones", deployed.Maximum, false, new TimeOnly(1, 0)).Maximum);
+        Assert.Equal(60, deployed.ResolveLimit("speakers", deployed.Maximum, false, new TimeOnly(6, 0)).Maximum);
+    }
+
+    [Fact]
+    public void SavingTwelveHourDisplayDoesNotChangeTheScheduledTime()
+    {
+        using var directory = new TemporarySettingsDirectory();
+        var store = new SettingsStore(directory.Path);
+        var original = new Preferences(Schedule: new DailySchedule(null, null,
+            new ScheduledPeriod(true, new TimeOnly(22, 0), new TimeOnly(6, 0), 30)));
+        store.Save(original);
+        Assert.False(store.Load().UseTwelveHourClock);
+
+        store.Save(original with { UseTwelveHourClock = true });
+        Preferences saved = store.Load();
+        Assert.True(saved.UseTwelveHourClock);
+        Assert.Equal(original.Schedule, saved.Schedule);
+    }
+
     [Theory]
     [InlineData("{}")]
     [InlineData("null")]

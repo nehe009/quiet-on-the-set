@@ -7,7 +7,7 @@ internal sealed class ScheduleDialog : Form
     private readonly PeriodEditor night;
     private readonly UiText strings;
 
-    public ScheduleDialog(UiText strings, AppTheme theme, DailySchedule? schedule)
+    public ScheduleDialog(UiText strings, AppTheme theme, DailySchedule? schedule, bool useTwelveHours)
     {
         this.strings = strings;
         Text = strings["ScheduleTitle"];
@@ -23,17 +23,33 @@ internal sealed class ScheduleDialog : Form
         theme.StyleWindow(this, dialog: true);
 
         var layout = new TableLayoutPanel { AutoSize = true, Padding = new Padding(16), ColumnCount = 4 };
-        layout.Controls.Add(new Label { Text = strings["Period"], AutoSize = true }, 0, 0);
-        layout.Controls.Add(new Label { Text = strings["StartTime"], AutoSize = true }, 1, 0);
-        layout.Controls.Add(new Label { Text = strings["EndTime"], AutoSize = true }, 2, 0);
-        layout.Controls.Add(new Label { Text = strings["MaximumPercent"], AutoSize = true }, 3, 0);
+        var clocks = new FlowLayoutPanel { AutoSize = true };
+        var format = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 168, AccessibleName = strings["ClockFormat"] };
+        format.Items.AddRange([strings["Clock24"], strings["Clock12"]]);
+        clocks.Controls.Add(new Label { Text = strings["ClockFormat"], AutoSize = true, Anchor = AnchorStyles.Left });
+        clocks.Controls.Add(format);
+        layout.Controls.Add(clocks, 0, 0);
+        layout.SetColumnSpan(clocks, 4);
+        layout.Controls.Add(new Label { Text = strings["Period"], AutoSize = true }, 0, 1);
+        layout.Controls.Add(new Label { Text = strings["StartTime"], AutoSize = true }, 1, 1);
+        layout.Controls.Add(new Label { Text = strings["EndTime"], AutoSize = true }, 2, 1);
+        layout.Controls.Add(new Label { Text = strings["MaximumPercent"], AutoSize = true }, 3, 1);
 
-        morning = new PeriodEditor(strings, theme, layout, 1, strings["Morning"], schedule?.Morning ?? DailySchedule.Default.Morning!);
-        afternoon = new PeriodEditor(strings, theme, layout, 2, strings["Afternoon"], schedule?.Afternoon ?? DailySchedule.Default.Afternoon!);
-        night = new PeriodEditor(strings, theme, layout, 3, strings["Night"], schedule?.Night ?? DailySchedule.Default.Night!);
+        morning = new PeriodEditor(strings, theme, layout, 2, strings["Morning"], schedule?.Morning ?? DailySchedule.Default.Morning!);
+        afternoon = new PeriodEditor(strings, theme, layout, 3, strings["Afternoon"], schedule?.Afternoon ?? DailySchedule.Default.Afternoon!);
+        night = new PeriodEditor(strings, theme, layout, 4, strings["Night"], schedule?.Night ?? DailySchedule.Default.Night!);
+        theme.StyleInput(format);
+        format.SelectedIndexChanged += (_, _) =>
+        {
+            UseTwelveHours = format.SelectedIndex == 1;
+            morning.SetClockFormat(UseTwelveHours);
+            afternoon.SetClockFormat(UseTwelveHours);
+            night.SetClockFormat(UseTwelveHours);
+        };
+        format.SelectedIndex = useTwelveHours ? 1 : 0;
 
         var guidance = new Label { Text = strings["ScheduleGuidance"], AutoSize = true, MaximumSize = new Size(390, 0) };
-        layout.Controls.Add(guidance, 0, 4);
+        layout.Controls.Add(guidance, 0, 5);
         layout.SetColumnSpan(guidance, 4);
 
         var save = new Button { Text = strings["Save"], AutoSize = true };
@@ -43,7 +59,7 @@ internal sealed class ScheduleDialog : Form
         theme.StyleButton(cancel);
         var actions = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right };
         actions.Controls.AddRange([save, cancel]);
-        layout.Controls.Add(actions, 0, 5);
+        layout.Controls.Add(actions, 0, 6);
         layout.SetColumnSpan(actions, 4);
         Controls.Add(layout);
         AcceptButton = save;
@@ -51,6 +67,7 @@ internal sealed class ScheduleDialog : Form
     }
 
     public DailySchedule? Schedule { get; private set; }
+    public bool UseTwelveHours { get; private set; }
 
     private void SaveSchedule()
     {
@@ -111,6 +128,11 @@ internal sealed class ScheduleDialog : Form
         public ScheduledPeriod Read() => new(enabled.Checked, new TimeOnly(start.Value.Hour, start.Value.Minute),
             new TimeOnly(end.Value.Hour, end.Value.Minute), decimal.ToInt32(maximum.Value));
 
+        public void SetClockFormat(bool useTwelveHours)
+        {
+            start.CustomFormat = end.CustomFormat = useTwelveHours ? "hh:mm tt" : "HH:mm";
+        }
+
         private void UpdateEnabled() => start.Enabled = end.Enabled = maximum.Enabled = enabled.Checked;
 
         private static DateTimePicker CreateTimePicker(string name, TimeOnly time) => new()
@@ -120,7 +142,7 @@ internal sealed class ScheduleDialog : Form
             CustomFormat = "HH:mm",
             ShowUpDown = true,
             Value = DateTime.Today.Add(time.ToTimeSpan()),
-            Width = 82
+            Width = 125
         };
     }
 }

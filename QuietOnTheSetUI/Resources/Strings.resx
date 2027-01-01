@@ -175,10 +175,10 @@
     <value>Period</value>
   </data>
   <data name="StartTime" xml:space="preserve">
-    <value>Start (24 h)</value>
+    <value>Start</value>
   </data>
   <data name="EndTime" xml:space="preserve">
-    <value>End (24 h)</value>
+    <value>End</value>
   </data>
   <data name="Morning" xml:space="preserve">
     <value>Morning</value>
@@ -206,5 +206,80 @@
   </data>
   <data name="PeriodMaximum" xml:space="preserve">
     <value>{0}: maximum volume (%)</value>
+  </data>
+  <data name="ClockFormat" xml:space="preserve">
+    <value>Time format</value>
+  </data>
+  <data name="Clock24" xml:space="preserve">
+    <value>24 hours</value>
+  </data>
+  <data name="Clock12" xml:space="preserve">
+    <value>12 hours (AM/PM)</value>
+  </data>
+  <data name="ManagedService" xml:space="preserve">
+    <value>Managed service</value>
+  </data>
+  <data name="ManagedSnapshot" xml:space="preserve">
+    <value>Settings to apply: general limit {0}. Saved output limits: {1}.</value>
+  </data>
+  <data name="ManagedPeriod" xml:space="preserve">
+    <value>{0} · {1}–{2} · {3}</value>
+  </data>
+  <data name="ConfirmServiceInstall" xml:space="preserve">
+    <value>Install and start the Windows service using the settings shown here?</value>
+  </data>
+  <data name="ConfirmServiceRemove" xml:space="preserve">
+    <value>Remove the managed service? Windows will stop enforcing its volume policy.</value>
+  </data>
+  <data name="ApplyServicePolicy" xml:space="preserve">
+    <value>Apply to service</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="ServiceNotInstalled" xml:space="preserve">
+    <value>Service is not installed</value>
+  </data>
+  <data name="ServiceRunning" xml:space="preserve">
+    <value>Service running</value>
+  </data>
+  <data name="ServicePaused" xml:space="preserve">
+    <value>Service paused</value>
+  </data>
+  <data name="ServiceStopped" xml:space="preserve">
+    <value>Service stopped</value>
+  </data>
+  <data name="ServiceChanging" xml:space="preserve">
+    <value>Updating service…</value>
+  </data>
+  <data name="ServiceApplied" xml:space="preserve">
+    <value>Applied limit: {0}</value>
+  </data>
+  <data name="ServiceNoAppliedLimit" xml:space="preserve">
+    <value>Waiting for an audio output</value>
+  </data>
+  <data name="InstallService" xml:space="preserve">
+    <value>Install service</value>
+  </data>
+  <data name="RemoveService" xml:space="preserve">
+    <value>Uninstall service</value>
+  </data>
+  <data name="PauseService" xml:space="preserve">
+    <value>Pause service</value>
+  </data>
+  <data name="ResumeService" xml:space="preserve">
+    <value>Resume service</value>
+  </data>
+  <data name="StartService" xml:space="preserve">
+    <value>Start service</value>
+  </data>
+  <data name="ServiceStatusUnavailable" xml:space="preserve">
+    <value>Could not read the Windows service status.</value>
+  </data>
+  <data name="ServiceProtectedInstall" xml:space="preserve">
+    <value>Open the installed copy of Quiet on the Set in Program Files to manage the service.</value>
+  </data>
+  <data name="ServiceCommandError" xml:space="preserve">
+    <value>Windows could not complete the service action (code {0}).</value>
   </data>
 </root>

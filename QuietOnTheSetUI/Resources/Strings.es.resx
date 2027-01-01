@@ -175,10 +175,10 @@
     <value>Franja</value>
   </data>
   <data name="StartTime" xml:space="preserve">
-    <value>Inicio (24 h)</value>
+    <value>Inicio</value>
   </data>
   <data name="EndTime" xml:space="preserve">
-    <value>Fin (24 h)</value>
+    <value>Fin</value>
   </data>
   <data name="Morning" xml:space="preserve">
     <value>Mañana</value>
@@ -206,5 +206,80 @@
   </data>
   <data name="PeriodMaximum" xml:space="preserve">
     <value>{0}: volumen máximo (%)</value>
+  </data>
+  <data name="ClockFormat" xml:space="preserve">
+    <value>Formato de hora</value>
+  </data>
+  <data name="Clock24" xml:space="preserve">
+    <value>24 horas</value>
+  </data>
+  <data name="Clock12" xml:space="preserve">
+    <value>12 horas (a. m./p. m.)</value>
+  </data>
+  <data name="ManagedService" xml:space="preserve">
+    <value>Servicio administrado</value>
+  </data>
+  <data name="ManagedSnapshot" xml:space="preserve">
+    <value>Configuración a aplicar: límite general del {0}. Límites por salida guardados: {1}.</value>
+  </data>
+  <data name="ManagedPeriod" xml:space="preserve">
+    <value>{0} · {1}–{2} · {3}</value>
+  </data>
+  <data name="ConfirmServiceInstall" xml:space="preserve">
+    <value>¿Quieres instalar e iniciar el servicio de Windows con esta configuración?</value>
+  </data>
+  <data name="ConfirmServiceRemove" xml:space="preserve">
+    <value>¿Quieres desinstalar el servicio administrado? Windows dejará de aplicar su límite de volumen.</value>
+  </data>
+  <data name="ApplyServicePolicy" xml:space="preserve">
+    <value>Aplicar al servicio</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Cerrar</value>
+  </data>
+  <data name="ServiceNotInstalled" xml:space="preserve">
+    <value>Servicio sin instalar</value>
+  </data>
+  <data name="ServiceRunning" xml:space="preserve">
+    <value>Servicio en ejecución</value>
+  </data>
+  <data name="ServicePaused" xml:space="preserve">
+    <value>Servicio en pausa</value>
+  </data>
+  <data name="ServiceStopped" xml:space="preserve">
+    <value>Servicio detenido</value>
+  </data>
+  <data name="ServiceChanging" xml:space="preserve">
+    <value>Actualizando el servicio…</value>
+  </data>
+  <data name="ServiceApplied" xml:space="preserve">
+    <value>Límite aplicado: {0}</value>
+  </data>
+  <data name="ServiceNoAppliedLimit" xml:space="preserve">
+    <value>Esperando una salida de audio</value>
+  </data>
+  <data name="InstallService" xml:space="preserve">
+    <value>Instalar servicio</value>
+  </data>
+  <data name="RemoveService" xml:space="preserve">
+    <value>Desinstalar servicio</value>
+  </data>
+  <data name="PauseService" xml:space="preserve">
+    <value>Pausar servicio</value>
+  </data>
+  <data name="ResumeService" xml:space="preserve">
+    <value>Reanudar servicio</value>
+  </data>
+  <data name="StartService" xml:space="preserve">
+    <value>Iniciar servicio</value>
+  </data>
+  <data name="ServiceStatusUnavailable" xml:space="preserve">
+    <value>No se pudo consultar el estado del servicio de Windows.</value>
+  </data>
+  <data name="ServiceProtectedInstall" xml:space="preserve">
+    <value>Abre la copia de Quiet on the Set instalada en Archivos de programa para administrar el servicio.</value>
+  </data>
+  <data name="ServiceCommandError" xml:space="preserve">
+    <value>Windows no pudo completar la acción del servicio (código {0}).</value>
   </data>
 </root>

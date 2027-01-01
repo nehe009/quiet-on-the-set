@@ -31,6 +31,17 @@ internal static class ManagedPolicyStore
 
     public static void Initialize()
     {
+        using var directoryHandle = EnsureProtectedDirectory();
+        if (!File.Exists(PolicyPath))
+        {
+            WritePolicy(new ManagedAudioPolicy(ManagedAudioPolicy.InitialMaximum), overwrite: false);
+        }
+
+        _ = ReadPolicyFile();
+    }
+
+    private static SafeFileHandle EnsureProtectedDirectory()
+    {
         var directory = new DirectoryInfo(DirectoryPath);
         if (!directory.Exists)
         {
@@ -39,17 +50,22 @@ internal static class ManagedPolicyStore
             directory.Create(security);
         }
 
-        using var directoryHandle = OpenProtectedDirectory(directory);
-        if (!File.Exists(PolicyPath))
-        {
-            WriteInitialPolicy();
-        }
-
-        // Verify existing policy files too. Initialization never overwrites a previous limit.
-        _ = ReadPolicyFile();
+        return OpenProtectedDirectory(directory);
     }
 
-    private static void WriteInitialPolicy()
+    public static void Save(ManagedAudioPolicy policy)
+    {
+        using var directoryHandle = EnsureProtectedDirectory();
+        bool exists = File.Exists(PolicyPath);
+        if (exists)
+        {
+            using var policyHandle = OpenProtectedFile(new FileInfo(PolicyPath));
+        }
+
+        WritePolicy(policy, overwrite: exists);
+    }
+
+    private static void WritePolicy(ManagedAudioPolicy policy, bool overwrite)
     {
         var temporary = new FileInfo(PolicyPath + $".{Guid.NewGuid():N}.tmp");
         var security = new FileSecurity();
@@ -59,10 +75,10 @@ internal static class ManagedPolicyStore
             using (var stream = temporary.Create(FileMode.CreateNew, FileSystemRights.Write, FileShare.None,
                        4096, FileOptions.None, security))
             {
-                JsonSerializer.Serialize(stream, new ManagedAudioPolicy(ManagedAudioPolicy.InitialMaximum));
+                JsonSerializer.Serialize(stream, policy);
             }
 
-            File.Move(temporary.FullName, PolicyPath, overwrite: false);
+            File.Move(temporary.FullName, PolicyPath, overwrite);
         }
         finally
         {
@@ -79,9 +95,23 @@ internal static class ManagedPolicyStore
     private static ManagedAudioPolicy ReadPolicyFile()
     {
         var policy = new FileInfo(PolicyPath);
-        using var fileHandle = PinOrdinaryPath(policy);
-        RequireTrustedAccess(policy.GetAccessControl(RequiredSections));
+        using var fileHandle = OpenProtectedFile(policy);
         return ManagedAudioPolicy.Parse(File.ReadAllText(policy.FullName));
+    }
+
+    private static SafeFileHandle OpenProtectedFile(FileInfo policy)
+    {
+        var handle = PinOrdinaryPath(policy);
+        try
+        {
+            RequireTrustedAccess(policy.GetAccessControl(RequiredSections));
+            return handle;
+        }
+        catch
+        {
+            handle.Dispose();
+            throw;
+        }
     }
 
     private static SafeFileHandle OpenProtectedDirectory(DirectoryInfo directory)

@@ -8,7 +8,11 @@ internal sealed class ManagedAudioService : ServiceBase
     private const int SampleIntervalMs = 100;
     private const float EndpointRoundingTolerance = 0.000005f;
     private readonly ManualResetEventSlim stopping = new();
+    private readonly object audioGate = new();
     private Thread? worker;
+    private Preferences policy = new();
+    private bool paused;
+    private int? publishedMaximum;
 
     public const string Name = "QuietOnTheSetManaged";
 
@@ -17,13 +21,16 @@ internal sealed class ManagedAudioService : ServiceBase
         ServiceName = Name;
         CanStop = true;
         CanShutdown = true;
+        CanPauseAndContinue = true;
     }
 
     protected override void OnStart(string[] args)
     {
-        ManagedAudioPolicy policy = ManagedPolicyStore.Read();
+        policy = ManagedPolicyStore.Read().ToPreferences();
+        paused = false;
+        Publish(null);
         stopping.Reset();
-        var thread = new Thread(() => Enforce(policy.MaximumPercent))
+        var thread = new Thread(Enforce)
         {
             IsBackground = true,
             Name = "Quiet on the Set managed audio"
@@ -37,6 +44,35 @@ internal sealed class ManagedAudioService : ServiceBase
 
     protected override void OnShutdown() => StopWorker();
 
+    protected override void OnPause()
+    {
+        lock (audioGate)
+        {
+            paused = true;
+            Publish(null);
+        }
+    }
+
+    protected override void OnContinue()
+    {
+        lock (audioGate)
+        {
+            paused = false;
+        }
+    }
+
+    protected override void OnCustomCommand(int command)
+    {
+        if (command == ManagedServiceControl.ReloadPolicyCommand)
+        {
+            Preferences updated = ManagedPolicyStore.Read().ToPreferences();
+            lock (audioGate)
+            {
+                policy = updated;
+            }
+        }
+    }
+
     private void StopWorker()
     {
         stopping.Set();
@@ -47,18 +83,29 @@ internal sealed class ManagedAudioService : ServiceBase
         }
 
         worker = null;
+        Publish(null);
     }
 
-    private void Enforce(int maximum)
+    private void Enforce()
     {
         try
         {
             using var audio = new WindowsAudio(subscribeToNotifications: false, correctionTolerance: EndpointRoundingTolerance);
-            VolumeSetting? limit = new VolumeSetting(maximum, LimitSource.General);
-            Func<string, VolumeSetting?> resolveLimit = _ => limit;
+            Func<string, VolumeSetting?> resolveLimit = outputId => policy.ResolveLimit(outputId, policy.Maximum, false,
+                TimeOnly.FromDateTime(DateTime.Now));
             while (!stopping.IsSet)
             {
-                audio.ReadVolume(resolveLimit);
+                lock (audioGate)
+                {
+                    if (!paused && !stopping.IsSet)
+                    {
+                        int? maximum = audio.ReadVolume(resolveLimit)?.AppliedLimit?.Maximum;
+                        if (maximum != publishedMaximum)
+                        {
+                            Publish(maximum);
+                        }
+                    }
+                }
                 stopping.Wait(SampleIntervalMs);
             }
         }
@@ -73,6 +120,19 @@ internal sealed class ManagedAudioService : ServiceBase
                 // Report an unexpected exit so the SCM can apply the configured recovery policy.
                 Environment.Exit(1);
             }
+        }
+    }
+
+    private void Publish(int? maximum)
+    {
+        publishedMaximum = maximum;
+        try
+        {
+            ManagedServiceControl.PublishMaximum(maximum);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            Debug.WriteLine(exception);
         }
     }
 

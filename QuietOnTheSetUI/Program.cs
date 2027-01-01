@@ -10,6 +10,11 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if (args.Length > 0 && args[0] == ManagedServiceControl.Command)
+        {
+            return ManagedServiceControl.Execute(args);
+        }
+
         if (args is ["--managed-service"])
         {
             using var identity = WindowsIdentity.GetCurrent();

@@ -50,13 +50,23 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 const
   RunKey = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Run';
   RunValue = 'QuietOnTheSet';
+  ServiceKey = 'SYSTEM\CurrentControlSet\Services\QuietOnTheSetManaged';
 var
   Command, InstalledExe: String;
+  ExitCode: Integer;
 begin
+  InstalledExe := ExpandConstant('{app}\{#MyAppExeName}');
+  if (CurUninstallStep = usUninstall) and RegQueryStringValue(HKLM, ServiceKey, 'ImagePath', Command) and
+     (CompareText(Trim(Command), '"' + InstalledExe + '" --managed-service') = 0) then
+  begin
+    if not Exec(InstalledExe, '--manage-audio-service Uninstall', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ExitCode) or
+       (ExitCode <> 0) then
+      RaiseException('Remove the Quiet on the Set managed service before uninstalling this copy.');
+  end;
+
   if (CurUninstallStep = usPostUninstall) and
      RegQueryStringValue(HKEY_CURRENT_USER, RunKey, RunValue, Command) then
   begin
-    InstalledExe := ExpandConstant('{app}\{#MyAppExeName}');
     Command := Trim(Command);
     if (CompareText(Command, InstalledExe) = 0) or
        (CompareText(Command, '"' + InstalledExe + '"') = 0) then

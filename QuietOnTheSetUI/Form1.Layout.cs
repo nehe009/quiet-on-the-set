@@ -19,6 +19,7 @@ public partial class Form1
     private readonly TrackBar volumeTrackBar = new();
     private readonly Button configureOutputButton = new();
     private readonly Button scheduleButton = new();
+    private readonly Button managedServiceButton = new();
     private readonly Label lockSectionLabel = new();
     private readonly Label passwordLabel = new();
     private readonly TextBox passwordTextBox = new();
@@ -136,7 +137,9 @@ public partial class Form1
         configureOutputButton.Click += ConfigureOutputButton_Click;
         PrepareButton(scheduleButton);
         scheduleButton.Click += ScheduleButton_Click;
-        actions.Controls.AddRange([configureOutputButton, scheduleButton]);
+        PrepareButton(managedServiceButton);
+        managedServiceButton.Click += ManagedServiceButton_Click;
+        actions.Controls.AddRange([configureOutputButton, scheduleButton, managedServiceButton]);
         card.Controls.Add(actions);
         return card;
     }

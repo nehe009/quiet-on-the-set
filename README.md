@@ -27,7 +27,7 @@ Enable **Hide Tray Icon** if you want the app to run in the background without a
 
 ### Time-based limits
 
-While unlocked, open **Schedule…** to enable and configure **Morning**, **Afternoon**, and **Night** independently. Set a start, end, and maximum for each enabled period using the local 24-hour clock. For example, **22:00–06:00** covers the night across midnight. The start is included and the end belongs to the next period or to the usual limit. Enabled periods must have different start and end times and cannot overlap.
+While unlocked, open **Schedule…** to enable and configure **Morning**, **Afternoon**, and **Night** independently. Choose a 12-hour or 24-hour display and set a start, end, and maximum for each enabled period. For example, **22:00–06:00** and **10:00 PM–06:00 AM** cover the same overnight period. Changing the format preserves the times. The start is included and the end belongs to the next period or to the usual limit. Enabled periods must have different start and end times and cannot overlap.
 
 When the app is locked, a scheduled maximum can lower the general, output-specific, or temporary command-line limit. A stricter limit already in effect still applies. During gaps or disabled periods, the app uses the usual limit. At a boundary, the app updates the cap and lowers the volume if needed. The tray shows the period when it determines the applied limit.
 
@@ -49,7 +49,7 @@ Options apply to the current launch. The same options may be written bare or pre
 ## Build and test
 
 For the opt-in Windows audio probe, see [Windows audio diagnostics](DIAGNOSTICO-WINDOWS.md).
-For the test-only managed Windows service, see [Managed mode pilot](MODO-ADMINISTRADO.md).
+For installation, permissions, and testing of the managed Windows service, see [Managed mode](MODO-ADMINISTRADO.md).
 
 Use the .NET 10 SDK. On Windows, run these commands from the repository root.
 

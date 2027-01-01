@@ -1,5 +1,7 @@
 using System.Reflection;
 using System.Security;
+using System.ServiceProcess;
+using System.ComponentModel;
 
 namespace QuietOnTheSetUI;
 
@@ -24,6 +26,9 @@ public partial class Form1 : Form
     private UiText strings;
     private AudioOutput? activeOutput;
     private RestoreHotkey? restoreHotkey;
+    private ServiceControllerStatus? managedState;
+    private int? managedMaximum;
+    private long nextManagedCheck;
     private bool locked;
     private bool usingLaunchMaximum;
     private bool startAutomatically;
@@ -135,6 +140,7 @@ public partial class Form1 : Form
 
     private void RefreshVolume()
     {
+        WatchManagedService();
         AudioReading? reading = audio.ReadVolume(resolveActiveLimit);
         activeOutput = reading?.Output;
         string displayed = reading is { } sample ? strings.Percent(sample.Volume) : "—";
@@ -149,10 +155,21 @@ public partial class Form1 : Form
         string outputName = activeOutput is { } output ? GetOutputName(output) : strings["NoOutput"];
         VolumeSetting selected = reading?.AppliedLimit ?? ResolveSelectedLimit(activeOutput?.Id);
         outputStatusLabel.Text = outputName;
+        trayOutput.Text = ShortenStatus(outputName, 75);
+        if (managedState is { } serviceState)
+        {
+            effectiveLimitLabel.Text = managedMaximum is int cap ? strings.Percent(cap / 100d) : "—";
+            limitSourceLabel.Text = strings["ManagedService"];
+            trayStatus.Text = managedMaximum is int maximum
+                ? $"{strings[ManagedServiceDialog.StatusKey(serviceState)]} · {strings.Percent(maximum / 100d)}"
+                : strings[ManagedServiceDialog.StatusKey(serviceState)];
+            trayIcon.Text = ShortenStatus($"{trayStatus.Text} · {outputName}", 63);
+            return;
+        }
+
         effectiveLimitLabel.Text = hasOutput ? strings.Percent(selected.Maximum / 100d) : "—";
         limitSourceLabel.Text = hasOutput ? DescribeLimit(selected) : string.Empty;
 
-        trayOutput.Text = ShortenStatus(outputName, 75);
         trayStatus.Text = reading?.AppliedLimit is { } limit
             ? $"{strings["Locked"]} · {strings.Percent(limit.Maximum / 100d)} · {DescribeLimit(limit)}"
             : strings[locked ? "Locked" : "Unlocked"];
@@ -167,7 +184,29 @@ public partial class Form1 : Form
     }
 
     private VolumeSetting? ResolveActiveLimit(string deviceId) =>
-        locked ? ResolveSelectedLimit(deviceId) : null;
+        locked && managedState is null ? ResolveSelectedLimit(deviceId) : null;
+
+    private void WatchManagedService()
+    {
+        long now = Environment.TickCount64;
+        if (now < nextManagedCheck) return;
+        nextManagedCheck = now + 1000;
+
+        try
+        {
+            ServiceControllerStatus? state = ManagedServiceControl.QueryState();
+            managedMaximum = state == ServiceControllerStatus.Running ? ManagedServiceControl.QueryAppliedMaximum() : null;
+            if (managedState != state)
+            {
+                managedState = state;
+                RenderState();
+            }
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or UnauthorizedAccessException or IOException)
+        {
+            managedMaximum = null;
+        }
+    }
 
     private VolumeSetting ResolveSelectedLimit(string? deviceId) => preferences.ResolveLimit(deviceId,
         volumeTrackBar.Value, usingLaunchMaximum, TimeOnly.FromDateTime(DateTime.Now));
@@ -189,12 +228,21 @@ public partial class Form1 : Form
             return;
         }
 
-        using var dialog = new ScheduleDialog(strings, theme, preferences.Schedule);
+        using var dialog = new ScheduleDialog(strings, theme, preferences.Schedule, preferences.UseTwelveHourClock);
         if (dialog.ShowDialog(this) == DialogResult.OK && !locked &&
-            SavePreferences(preferences with { Schedule = dialog.Schedule }))
+            SavePreferences(preferences with { Schedule = dialog.Schedule, UseTwelveHourClock = dialog.UseTwelveHours }))
         {
             RefreshVolume();
         }
+    }
+
+    private void ManagedServiceButton_Click(object? sender, EventArgs e)
+    {
+        var snapshot = new ManagedAudioPolicy(volumeTrackBar.Value, preferences.DeviceMaximums, preferences.Schedule);
+        using var dialog = new ManagedServiceDialog(strings, theme, snapshot, preferences.UseTwelveHourClock);
+        dialog.ShowDialog(this);
+        nextManagedCheck = 0;
+        RefreshVolume();
     }
 
     private void ConfigureOutputButton_Click(object? sender, EventArgs e)
@@ -270,11 +318,11 @@ public partial class Form1 : Form
         lockButton.Text = strings[locked ? "Unlock" : "Lock"];
         passwordLabel.Text = strings[locked ? "Password" : "PasswordOptional"];
         passwordTextBox.AccessibleName = passwordLabel.Text;
-        lockStatusLabel.Text = strings[locked ? "Locked" : "Unlocked"];
-        theme.StyleBadge(lockStatusLabel, locked);
-        effectiveLimitCaption.Text = strings[locked ? "EffectiveLimit" : "SelectedLimit"];
-        exitButton.Enabled = !locked;
-        trayExit.Enabled = !locked;
+        lockStatusLabel.Text = strings[managedState is { } state ? ManagedServiceDialog.StatusKey(state) : locked ? "Locked" : "Unlocked"];
+        theme.StyleBadge(lockStatusLabel, managedState == ServiceControllerStatus.Running || (managedState is null && locked));
+        effectiveLimitCaption.Text = strings[locked || managedState is not null ? "EffectiveLimit" : "SelectedLimit"];
+        exitButton.Enabled = !locked || managedState is not null;
+        trayExit.Enabled = exitButton.Enabled;
         trayLock.Text = lockButton.Text;
         trayLock.Enabled = !locked || preferences.Password is null;
         bool canChangePreferences = !locked || preferences.Password is null;
@@ -312,6 +360,7 @@ public partial class Form1 : Form
             volumeTrackBar.AccessibleName = generalLimitCaption.Text;
             configureOutputButton.Text = strings["ConfigureOutput"];
             scheduleButton.Text = strings["ConfigureSchedule"];
+            managedServiceButton.Text = strings["ManagedService"] + "…";
             lockSectionLabel.Text = strings["LockControls"];
             confirmPasswordLabel.Text = strings["ConfirmPassword"];
             confirmPasswordTextBox.AccessibleName = confirmPasswordLabel.Text;
@@ -403,7 +452,7 @@ public partial class Form1 : Form
 
     private void ExitIfUnlocked()
     {
-        if (!locked)
+        if (!locked || managedState is not null)
         {
             exiting = true;
             Close();

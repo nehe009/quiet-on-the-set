@@ -23,4 +23,6 @@ internal sealed class UiText
     public string Format(string key, params object[] arguments) => string.Format(Culture, this[key], arguments);
 
     public string Percent(double ratio) => ratio.ToString("P0", Culture);
+
+    public string Clock(TimeOnly time, bool twelveHours) => time.ToString(twelveHours ? "hh:mm tt" : "HH:mm", Culture);
 }
