@@ -11,6 +11,7 @@
     <Compile Include="../QuietOnTheSetUI/LaunchOptions.cs" Link="LaunchOptions.cs" />
     <Compile Include="../QuietOnTheSetUI/DailySchedule.cs" Link="DailySchedule.cs" />
     <Compile Include="../QuietOnTheSetUI/DiagnosticOptions.cs" Link="DiagnosticOptions.cs" />
+    <Compile Include="../QuietOnTheSetUI/ManagedAudioPolicy.cs" Link="ManagedAudioPolicy.cs" />
     <Compile Include="../QuietOnTheSetUI/PasswordVerifier.cs" Link="PasswordVerifier.cs" />
     <Compile Include="../QuietOnTheSetUI/SettingsStore.cs" Link="SettingsStore.cs" />
     <Compile Include="../QuietOnTheSetUI/StartupCommand.cs" Link="StartupCommand.cs" />

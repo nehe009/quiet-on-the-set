@@ -1,3 +1,8 @@
+using System.ComponentModel;
+using System.Security.Principal;
+using System.ServiceProcess;
+using System.Text.Json;
+
 namespace QuietOnTheSetUI;
 
 internal static class Program
@@ -5,6 +10,24 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if (args is ["--managed-service"])
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            if (!identity.IsSystem)
+            {
+                return 5;
+            }
+
+            using var service = new ManagedAudioService();
+            ServiceBase.Run(service);
+            return service.ExitCode;
+        }
+
+        if (args is ["--initialize-managed-policy"])
+        {
+            return InitializeManagedPolicy();
+        }
+
         if (DiagnosticOptions.FindSwitch(args) >= 0)
         {
             return DiagnosticOptions.Parse(args) is { } diagnostic ? AudioDiagnostics.Run(diagnostic) : 2;
@@ -29,5 +52,29 @@ internal static class Program
         form.Start();
         Application.Run(context);
         return 0;
+    }
+
+    private static int InitializeManagedPolicy()
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
+        {
+            return 5;
+        }
+
+        try
+        {
+            ManagedPolicyStore.Initialize();
+            return 0;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or Win32Exception or JsonException)
+        {
+            if (Environment.UserInteractive)
+            {
+                MessageBox.Show(exception.Message, "Quiet on the Set managed policy", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+
+            return 1;
+        }
     }
 }

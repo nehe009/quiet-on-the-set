@@ -5,6 +5,37 @@ namespace QuietOnTheSet.Tests;
 
 public sealed class BehaviorTests
 {
+    [Theory]
+    [InlineData(0)]
+    [InlineData(25)]
+    [InlineData(100)]
+    public void ManagedPolicyReadsTheConfiguredMaximum(int maximum)
+    {
+        string json = $$"""{ "maximumPercent": {{maximum}} }""";
+        Assert.Equal(maximum, ManagedAudioPolicy.Parse(json).MaximumPercent);
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("null")]
+    [InlineData("{\"maximumPercent\":-1}")]
+    [InlineData("{\"maximumPercent\":101}")]
+    [InlineData("{\"maximumPercent\":\"25\"}")]
+    public void ManagedPolicyRejectsMissingOrInvalidLimits(string json)
+    {
+        Assert.Throws<System.Text.Json.JsonException>(() => ManagedAudioPolicy.Parse(json));
+    }
+
+    [Fact]
+    public void ManagedToleranceIgnoresMinorRoundingButStillEnforcesZero()
+    {
+        const float tolerance = 0.000005f;
+        Assert.True(VolumeLimit.NeedsCorrection(0.250004f, 25));
+        Assert.False(VolumeLimit.NeedsCorrection(0.250004f, 25, tolerance));
+        Assert.True(VolumeLimit.NeedsCorrection(0.250006f, 25, tolerance));
+        Assert.True(VolumeLimit.NeedsCorrection(0.000001f, 0, tolerance));
+    }
+
     [Fact]
     public void AudioDiagnosticsDefaultToReadOnlyAndAllowAnExplicitCap()
     {

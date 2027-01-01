@@ -6,6 +6,6 @@ internal readonly record struct VolumeSetting(int Maximum, LimitSource Source, D
 
 internal static class VolumeLimit
 {
-    public static bool NeedsCorrection(float volume, int? maximum) =>
-        maximum is int percentage && volume > percentage / 100f;
+    public static bool NeedsCorrection(float volume, int? maximum, float tolerance = 0f) =>
+        maximum is int percentage && volume > percentage / 100f + (percentage == 0 ? 0f : tolerance);
 }

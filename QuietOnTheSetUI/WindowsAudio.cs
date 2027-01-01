@@ -10,7 +10,7 @@ internal enum AudioOperation { CreateEnumerator, FindDefault, ReadEndpointId, Ac
 
 internal readonly record struct AudioFailure(AudioOperation Operation, int HResult, string? OutputId, float? VolumeBefore);
 
-// This adapter owns the Core Audio objects on the WinForms STA thread.
+// Core Audio objects stay on the STA thread that creates this adapter.
 internal sealed class WindowsAudio : IDisposable
 {
     private const int DeviceRetryIntervalMs = 500;
@@ -22,14 +22,16 @@ internal sealed class WindowsAudio : IDisposable
     private IMMDeviceEnumerator? enumerator;
     private readonly EndpointNotifications notifications;
     private readonly bool subscribeToNotifications;
+    private readonly float correctionTolerance;
     private bool notificationsRegistered;
     private IAudioEndpointVolume? endpoint;
     private AudioOutput? output;
     private long retryDeviceAfter;
 
-    public WindowsAudio(bool subscribeToNotifications = true)
+    public WindowsAudio(bool subscribeToNotifications = true, float correctionTolerance = 0f)
     {
         this.subscribeToNotifications = subscribeToNotifications;
+        this.correctionTolerance = correctionTolerance;
         notifications = new EndpointNotifications(() => DefaultOutputChanged?.Invoke());
     }
 
@@ -61,7 +63,7 @@ internal sealed class WindowsAudio : IDisposable
             operation = AudioOperation.ReadVolume;
             endpoint.GetMasterVolumeLevelScalar(out float volume);
             volumeBefore = volume;
-            if (VolumeLimit.NeedsCorrection(volume, maximum))
+            if (VolumeLimit.NeedsCorrection(volume, maximum, correctionTolerance))
             {
                 Guid eventContext = Guid.Empty;
                 operation = AudioOperation.SetVolume;

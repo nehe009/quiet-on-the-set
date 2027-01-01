@@ -45,6 +45,7 @@ Options apply to the current launch. The same options may be written bare or pre
 ## Build and test
 
 For the opt-in Windows audio probe, see [Windows audio diagnostics](DIAGNOSTICO-WINDOWS.md).
+For the test-only managed Windows service, see [Managed mode pilot](MODO-ADMINISTRADO.md).
 
 Use the .NET 10 SDK. On Windows, run these commands from the repository root.
 
