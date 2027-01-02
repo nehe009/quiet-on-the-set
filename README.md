@@ -66,7 +66,7 @@ dotnet test QuietOnTheSet.Tests/QuietOnTheSet.Tests.csproj -c Release
 dotnet publish QuietOnTheSetUI/QuietOnTheSetUI.csproj -c Release -r win-x64 --self-contained -o artifacts/win-x64
 ```
 
-Para armar el instalador, usa **NSIS 3.11 o posterior** y **Python 3**. Pasa la carpeta publicada en el paso anterior y deja `makensis` en el PATH, o indica su ruta con `--makensis`. El ejecutable se guarda en `artifacts/installer`. El repositorio también conserva el script de Inno Setup.
+Para armar el instalador, usa **NSIS 3.11 o posterior** y **Python 3**. Pasa la carpeta publicada en el paso anterior y deja `makensis` en el PATH, o indica su ruta con `--makensis`. El ejecutable se guarda en `artifacts/installer`.
 
 ```powershell
 python installer/build_installer.py artifacts/win-x64
