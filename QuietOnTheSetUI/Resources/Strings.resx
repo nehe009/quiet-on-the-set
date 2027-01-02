@@ -84,6 +84,33 @@
   <data name="Settings" xml:space="preserve">
     <value>Preferences</value>
   </data>
+  <data name="AboutTitle" xml:space="preserve">
+    <value>About and contact</value>
+  </data>
+  <data name="AboutAuthor" xml:space="preserve">
+    <value>Author of this version</value>
+  </data>
+  <data name="AboutRepositories" xml:space="preserve">
+    <value>GitHub repositories</value>
+  </data>
+  <data name="AboutOriginalProject" xml:space="preserve">
+    <value>Original project by Troy Larson</value>
+  </data>
+  <data name="AboutUpstreamFork" xml:space="preserve">
+    <value>RenOfHeavens fork</value>
+  </data>
+  <data name="AboutCurrentFork" xml:space="preserve">
+    <value>Current fork by nehe009</value>
+  </data>
+  <data name="AboutLinkError" xml:space="preserve">
+    <value>Windows could not open {0}.</value>
+  </data>
+  <data name="Copy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="Copied" xml:space="preserve">
+    <value>Copied</value>
+  </data>
   <data name="AutoStart" xml:space="preserve">
     <value>Start at sign-in</value>
   </data>
@@ -102,8 +129,23 @@
   <data name="RestoreShortcut" xml:space="preserve">
     <value>Reopen with {0}</value>
   </data>
-  <data name="RestoreKeys" xml:space="preserve">
-    <value>Ctrl+Alt+Shift+Q</value>
+  <data name="ChangeShortcut" xml:space="preserve">
+    <value>Change shortcut…</value>
+  </data>
+  <data name="ShortcutTitle" xml:space="preserve">
+    <value>Shortcut to reopen the app</value>
+  </data>
+  <data name="ShortcutModifiers" xml:space="preserve">
+    <value>Modifier keys</value>
+  </data>
+  <data name="ShortcutKey" xml:space="preserve">
+    <value>Key</value>
+  </data>
+  <data name="ShortcutShift" xml:space="preserve">
+    <value>Shift</value>
+  </data>
+  <data name="ShortcutDefault" xml:space="preserve">
+    <value>Restore default</value>
   </data>
   <data name="Language" xml:space="preserve">
     <value>Language</value>
@@ -127,7 +169,10 @@
     <value>Follow Windows</value>
   </data>
   <data name="LoadError" xml:space="preserve">
-    <value>Could not load your preferences. This session will use the defaults.</value>
+    <value>Could not load your preferences or a backup. In desktop mode, volume is locked at {0} until you unlock it.</value>
+  </data>
+  <data name="SettingsRecovered" xml:space="preserve">
+    <value>Loaded your preferences from the backup.</value>
   </data>
   <data name="SaveError" xml:space="preserve">
     <value>Could not save your preferences.</value>
@@ -143,6 +188,9 @@
   </data>
   <data name="ShortcutError" xml:space="preserve">
     <value>{0} is unavailable. The tray icon will stay visible when the window is closed.</value>
+  </data>
+  <data name="ShortcutConflict" xml:space="preserve">
+    <value>Windows could not register {0}. Choose another combination.</value>
   </data>
   <data name="AlreadyRunning" xml:space="preserve">
     <value>Quiet on the Set is already running.</value>
@@ -256,7 +304,7 @@
     <value>Applied limit: {0}</value>
   </data>
   <data name="ServiceNoAppliedLimit" xml:space="preserve">
-    <value>Waiting for an audio output</value>
+    <value>Reported volume limit unavailable</value>
   </data>
   <data name="InstallService" xml:space="preserve">
     <value>Install service</value>
@@ -281,6 +329,42 @@
   </data>
   <data name="ServiceCommandError" xml:space="preserve">
     <value>Windows could not complete the service action (code {0}).</value>
+  </data>
+  <data name="ServicePolicyUnconfirmed" xml:space="preserve">
+    <value>The configuration was saved, but the service did not confirm that it loaded the changes.</value>
+  </data>
+  <data name="ResetManagedPassword" xml:space="preserve">
+    <value>Reset managed password…</value>
+  </data>
+  <data name="ResetManagedPasswordTitle" xml:space="preserve">
+    <value>Reset managed password</value>
+  </data>
+  <data name="ResetManagedPasswordHelp" xml:space="preserve">
+    <value>Set a new password for pausing the service or applying changes to it. The volume limits and schedules stay in effect.</value>
+  </data>
+  <data name="NewManagedPassword" xml:space="preserve">
+    <value>New managed password</value>
+  </data>
+  <data name="ManagedPasswordTitle" xml:space="preserve">
+    <value>Managed service password</value>
+  </data>
+  <data name="ManagedPasswordHelp" xml:space="preserve">
+    <value>Enter the managed password to continue.</value>
+  </data>
+  <data name="ManagedPasswordIncorrect" xml:space="preserve">
+    <value>The password could not be verified. An administrator can reset it from the managed service window.</value>
+  </data>
+  <data name="ManagedPasswordsDiffer" xml:space="preserve">
+    <value>The new passwords do not match.</value>
+  </data>
+  <data name="ManagedPasswordUnavailable" xml:space="preserve">
+    <value>Windows could not complete the managed password operation. An administrator can retry or check the permissions on the credential registry key.</value>
+  </data>
+  <data name="ManagedPasswordUpdated" xml:space="preserve">
+    <value>The managed password was updated.</value>
+  </data>
+  <data name="Continue" xml:space="preserve">
+    <value>Continue</value>
   </data>
   <data name="DiagnosticsButton" xml:space="preserve">
     <value>Diagnostic logs…</value>

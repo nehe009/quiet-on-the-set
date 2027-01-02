@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Security;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.ServiceProcess;
@@ -9,17 +10,20 @@ using Microsoft.Win32;
 
 namespace QuietOnTheSetUI;
 
-internal enum ManagedAction { Install, Uninstall, Apply, Start, Pause, Resume }
+internal enum ManagedAction { Install, Uninstall, Apply, Start, Pause, Resume, ResetPassword }
 
 internal static class ManagedServiceControl
 {
     public const string Command = "--manage-audio-service";
     public const int Cancelled = 1223;
     public const int ProtectedInstallRequired = 3;
+    public const int PolicyNotAcknowledged = 1460;
+    public const int CredentialUnavailable = 0x20000001;
     public const int ReloadPolicyCommand = 128;
     private const int MaxEncodedPolicy = 24000;
-    private const string StatusKey = @"SOFTWARE\QuietOnTheSet\ManagedAudio";
+    internal const string StatusKey = @"SOFTWARE\QuietOnTheSet\ManagedAudio";
     private const string LimitValue = "AppliedMaximum";
+    private const string PolicyRevisionValue = "PolicyRevision";
     private const string ServicePermissions = "D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;CCLCSWLORC;;;AU)";
     private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(25);
 
@@ -38,9 +42,19 @@ internal static class ManagedServiceControl
 
     public static int? QueryAppliedMaximum()
     {
-        using var status = Registry.LocalMachine.OpenSubKey(StatusKey);
-        return status?.GetValue(LimitValue) is int value && value is >= 0 and <= 100 ? value : null;
+        try
+        {
+            using var status = Registry.LocalMachine.OpenSubKey(StatusKey);
+            return status?.GetValue(LimitValue) is int value && value is >= 0 and <= 100 ? value : null;
+        }
+        catch (Exception exception) when (IsStatusWriteError(exception))
+        {
+            return null;
+        }
     }
+
+    internal static bool IsStatusWriteError(Exception exception) =>
+        exception is IOException or UnauthorizedAccessException or SecurityException;
 
     public static void PublishMaximum(int? maximum)
     {
@@ -48,7 +62,13 @@ internal static class ManagedServiceControl
         status.SetValue(LimitValue, maximum ?? -1, RegistryValueKind.DWord);
     }
 
-    public static async Task<int> RequestAsync(ManagedAction action, ManagedAudioPolicy? policy)
+    public static void PublishPolicyRevision(Guid revision)
+    {
+        using var status = Registry.LocalMachine.CreateSubKey(StatusKey);
+        status.SetValue(PolicyRevisionValue, revision.ToString("N"), RegistryValueKind.String);
+    }
+
+    public static async Task<int> RequestAsync(ManagedAction action, ManagedAudioPolicy? policy, string language)
     {
         string executable = Application.ExecutablePath;
         if (!await Task.Run(() => IsProtectedInstallation(executable)))
@@ -74,6 +94,8 @@ internal static class ManagedServiceControl
 
             request.ArgumentList.Add(payload);
         }
+
+        if (MayPromptForPassword(action)) request.ArgumentList.Add(language);
 
         try
         {
@@ -105,13 +127,16 @@ internal static class ManagedServiceControl
             return ProtectedInstallRequired;
         }
 
-        if (args.Length is < 2 or > 3 || !Enum.TryParse(args[1], out ManagedAction action) || !Enum.IsDefined(action))
+        if (args.Length is < 2 or > 4 || !Enum.TryParse(args[1], out ManagedAction action) || !Enum.IsDefined(action))
         {
             return 2;
         }
 
         bool needsPolicy = action is ManagedAction.Install or ManagedAction.Apply;
-        if (args.Length != (needsPolicy ? 3 : 2) || (needsPolicy && args[2].Length > MaxEncodedPolicy))
+        int requiredArguments = needsPolicy ? 3 : 2;
+        bool mayPrompt = MayPromptForPassword(action);
+        if (args.Length < requiredArguments || args.Length > requiredArguments + (mayPrompt ? 1 : 0) ||
+            (needsPolicy && args[2].Length > MaxEncodedPolicy))
         {
             return 2;
         }
@@ -126,10 +151,16 @@ internal static class ManagedServiceControl
                 return 0;
             }
 
-            using var entry = Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Services\{ManagedAudioService.Name}");
-            if (!string.Equals(entry?.GetValue("ImagePath") as string, ServiceImage(executable), StringComparison.OrdinalIgnoreCase))
+            if (!IsRegisteredExecutable(executable))
             {
                 return ProtectedInstallRequired;
+            }
+
+            if (mayPrompt)
+            {
+                string? language = args.Length > requiredArguments ? args[requiredArguments] : null;
+                int result = HandleManagedPassword(action, language, executable);
+                if (result != 0 || action == ManagedAction.ResetPassword) return result;
             }
 
             using var service = new ServiceController(ManagedAudioService.Name);
@@ -140,11 +171,7 @@ internal static class ManagedServiceControl
                     RunSc("delete", ManagedAudioService.Name);
                     break;
                 case ManagedAction.Apply:
-                    ManagedPolicyStore.Save(policy!);
-                    if (service.Status is ServiceControllerStatus.Running or ServiceControllerStatus.Paused)
-                    {
-                        service.ExecuteCommand(ReloadPolicyCommand);
-                    }
+                    Apply(service, policy!);
                     break;
                 case ManagedAction.Start:
                     service.Start();
@@ -167,6 +194,93 @@ internal static class ManagedServiceControl
             Debug.WriteLine(exception);
             return exception is Win32Exception native ? native.NativeErrorCode : 1;
         }
+    }
+
+    private static bool MayPromptForPassword(ManagedAction action) =>
+        action is ManagedAction.Pause or ManagedAction.Apply or ManagedAction.ResetPassword;
+
+    private static bool IsRegisteredExecutable(string executable)
+    {
+        using var entry = Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Services\{ManagedAudioService.Name}");
+        return string.Equals(entry?.GetValue("ImagePath") as string, ServiceImage(executable), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static int HandleManagedPassword(ManagedAction action, string? language, string executable)
+    {
+        bool reset = action == ManagedAction.ResetPassword;
+        try
+        {
+            PasswordVerifier? current = reset ? null : ManagedCredentialStore.Read();
+            if (!reset && current is null) return 0;
+            if (!Environment.UserInteractive) return Cancelled;
+
+            AppTheme theme = AppTheme.Configure(null);
+            ApplicationConfiguration.Initialize();
+            using var dialog = new ManagedPasswordDialog(new UiText(language), theme, current);
+            if (dialog.ShowDialog() != DialogResult.OK) return Cancelled;
+            if (!IsRegisteredExecutable(executable)) return ProtectedInstallRequired;
+
+            if (reset)
+            {
+                ManagedCredentialStore.Save(dialog.NewVerifier ?? throw new InvalidDataException("No new verifier."));
+            }
+            else if (current != ManagedCredentialStore.Read())
+            {
+                return CredentialUnavailable;
+            }
+
+            return 0;
+        }
+        catch (Exception exception) when (IsStatusWriteError(exception) || exception is InvalidDataException or JsonException)
+        {
+            Debug.WriteLine(exception.GetType().Name);
+            return CredentialUnavailable;
+        }
+    }
+
+    private static void Apply(ServiceController service, ManagedAudioPolicy policy)
+    {
+        Guid revision = Guid.NewGuid();
+        ManagedPolicyStore.Save(policy with { Revision = revision });
+        string expected = revision.ToString("N");
+        var elapsed = Stopwatch.StartNew();
+        TimeSpan nextRequest = TimeSpan.Zero;
+        while (elapsed.Elapsed < WaitTimeout)
+        {
+            service.Refresh();
+            if (service.Status == ServiceControllerStatus.Stopped)
+            {
+                // The next start reads the saved policy.
+                return;
+            }
+
+            if (service.Status is ServiceControllerStatus.Running or ServiceControllerStatus.Paused)
+            {
+                using var status = Registry.LocalMachine.OpenSubKey(StatusKey);
+                if (string.Equals(status?.GetValue(PolicyRevisionValue) as string, expected, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                if (elapsed.Elapsed >= nextRequest)
+                {
+                    nextRequest = elapsed.Elapsed + TimeSpan.FromSeconds(1);
+                    try
+                    {
+                        service.ExecuteCommand(ReloadPolicyCommand);
+                    }
+                    catch (InvalidOperationException exception) when (exception.InnerException is Win32Exception
+                        { NativeErrorCode: 1061 or 1062 })
+                    {
+                        // The service changed state after the last status query.
+                    }
+                }
+            }
+
+            Thread.Sleep(250);
+        }
+
+        throw new Win32Exception(PolicyNotAcknowledged, "The service did not acknowledge the saved policy.");
     }
 
     private static void Install(string executable, ManagedAudioPolicy policy)

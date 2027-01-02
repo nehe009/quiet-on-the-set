@@ -6,15 +6,22 @@ namespace QuietOnTheSetUI;
 internal sealed class ManagedAudioService : ServiceBase
 {
     private const int SampleIntervalMs = 100;
+    private const int IdleAudioIntervalMs = 500;
     private const float EndpointRoundingTolerance = 0.000005f;
-    private readonly ManualResetEventSlim stopping = new();
+    private readonly AutoResetEvent wakeWorker = new(false);
     private readonly object audioGate = new();
     private readonly DiagnosticLog diagnostics;
     private readonly AudioTrace audioTrace;
     private Thread? worker;
     private Preferences policy = new();
     private bool paused;
+    private volatile bool stopping;
+    private Guid? loadedRevision;
+    private Guid? publishedRevision;
+    private long retryRevisionAfter;
+    private bool maximumKnown;
     private int? publishedMaximum;
+    private long retryMaximumAfter;
 
     public const string Name = "QuietOnTheSetManaged";
 
@@ -30,13 +37,17 @@ internal sealed class ManagedAudioService : ServiceBase
 
     protected override void OnStart(string[] args)
     {
-        policy = ManagedPolicyStore.Read().ToPreferences();
+        ManagedAudioPolicy initial = ManagedPolicyStore.Read();
+        policy = initial.ToPreferences();
+        loadedRevision = initial.Revision;
         diagnostics.Configure(policy.Diagnostics);
         audioTrace.Reset();
         diagnostics.Write("serviceStarted", new { maximumPercent = policy.Maximum });
         paused = false;
-        Publish(null);
-        stopping.Reset();
+        maximumKnown = false;
+        publishedRevision = null;
+        retryRevisionAfter = retryMaximumAfter = 0;
+        stopping = false;
         var thread = new Thread(Enforce)
         {
             IsBackground = true,
@@ -57,8 +68,8 @@ internal sealed class ManagedAudioService : ServiceBase
         {
             paused = true;
             diagnostics.Write("servicePaused");
-            Publish(null);
         }
+        wakeWorker.Set();
     }
 
     protected override void OnContinue()
@@ -69,26 +80,44 @@ internal sealed class ManagedAudioService : ServiceBase
             audioTrace.Reset();
             diagnostics.Write("serviceResumed");
         }
+        wakeWorker.Set();
     }
 
     protected override void OnCustomCommand(int command)
     {
-        if (command == ManagedServiceControl.ReloadPolicyCommand)
+        if (command != ManagedServiceControl.ReloadPolicyCommand)
         {
-            Preferences updated = ManagedPolicyStore.Read().ToPreferences();
+            return;
+        }
+
+        try
+        {
             lock (audioGate)
             {
-                policy = updated;
-                diagnostics.Configure(updated.Diagnostics);
+                if (stopping) return;
+                ManagedAudioPolicy updated = ManagedPolicyStore.Read();
+                if (updated.Revision.HasValue && updated.Revision == loadedRevision) return;
+
+                policy = updated.ToPreferences();
+                loadedRevision = updated.Revision;
+                retryRevisionAfter = 0;
+                diagnostics.Configure(policy.Diagnostics);
                 audioTrace.Reset();
-                diagnostics.Write("policyReloaded", new { maximumPercent = updated.Maximum });
+                diagnostics.Write("policyReloaded", new { maximumPercent = policy.Maximum });
             }
+            wakeWorker.Set();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
+            System.Security.SecurityException or System.ComponentModel.Win32Exception or System.Text.Json.JsonException)
+        {
+            diagnostics.Write("policyReloadFailed", new { hresult = $"0x{exception.HResult:X8}" });
         }
     }
 
     private void StopWorker()
     {
-        stopping.Set();
+        stopping = true;
+        wakeWorker.Set();
         if (worker is not null && !worker.Join(TimeSpan.FromSeconds(10)))
         {
             // A stuck Core Audio call must not block the Service Control Manager indefinitely.
@@ -96,7 +125,8 @@ internal sealed class ManagedAudioService : ServiceBase
         }
 
         worker = null;
-        Publish(null);
+        retryMaximumAfter = 0;
+        TryPublishMaximum(null, Environment.TickCount64);
         diagnostics.Write("serviceStopped");
     }
 
@@ -104,25 +134,38 @@ internal sealed class ManagedAudioService : ServiceBase
     {
         try
         {
-            using var audio = new WindowsAudio(subscribeToNotifications: false, correctionTolerance: EndpointRoundingTolerance);
+            using var audio = new WindowsAudio(subscribeToNotifications: false, correctionTolerance: EndpointRoundingTolerance,
+                endpointProbeIntervalMs: IdleAudioIntervalMs);
             Func<string, VolumeSetting?> resolveLimit = outputId => policy.ResolveLimit(outputId, policy.Maximum, false,
                 TimeOnly.FromDateTime(DateTime.Now));
-            while (!stopping.IsSet)
+            while (!stopping)
             {
+                int delay;
                 lock (audioGate)
                 {
-                    if (!paused && !stopping.IsSet)
+                    if (stopping) break;
+
+                    int? maximum = null;
+                    if (!paused)
                     {
                         AudioReading? reading = audio.ReadVolume(resolveLimit);
                         audioTrace.Observe(reading, audio.LastFailure);
-                        int? maximum = reading?.AppliedLimit?.Maximum;
-                        if (maximum != publishedMaximum)
-                        {
-                            Publish(maximum);
-                        }
+                        maximum = reading?.AppliedLimit?.Maximum;
+                    }
+
+                    long now = Environment.TickCount64;
+                    bool maximumPublished = TryPublishMaximum(maximum, now);
+                    bool revisionPublished = TryPublishRevision(now);
+                    if (paused)
+                    {
+                        delay = maximumPublished && revisionPublished ? Timeout.Infinite : 1000;
+                    }
+                    else
+                    {
+                        delay = maximum.HasValue ? SampleIntervalMs : IdleAudioIntervalMs;
                     }
                 }
-                stopping.Wait(SampleIntervalMs);
+                wakeWorker.WaitOne(delay);
             }
         }
         catch (Exception exception)
@@ -141,16 +184,42 @@ internal sealed class ManagedAudioService : ServiceBase
         }
     }
 
-    private void Publish(int? maximum)
+    private bool TryPublishMaximum(int? maximum, long now)
     {
-        publishedMaximum = maximum;
+        if (maximumKnown && maximum == publishedMaximum) return true;
+        if (now < retryMaximumAfter) return false;
+
         try
         {
             ManagedServiceControl.PublishMaximum(maximum);
+            publishedMaximum = maximum;
+            maximumKnown = true;
+            return true;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        catch (Exception exception) when (ManagedServiceControl.IsStatusWriteError(exception))
         {
+            retryMaximumAfter = now + 1000;
             Debug.WriteLine(exception);
+            return false;
+        }
+    }
+
+    private bool TryPublishRevision(long now)
+    {
+        if (loadedRevision is not Guid revision || revision == publishedRevision) return true;
+        if (now < retryRevisionAfter) return false;
+
+        try
+        {
+            ManagedServiceControl.PublishPolicyRevision(revision);
+            publishedRevision = revision;
+            return true;
+        }
+        catch (Exception exception) when (ManagedServiceControl.IsStatusWriteError(exception))
+        {
+            retryRevisionAfter = now + 1000;
+            Debug.WriteLine(exception);
+            return false;
         }
     }
 
@@ -163,7 +232,7 @@ internal sealed class ManagedAudioService : ServiceBase
                 StopWorker();
             }
 
-            stopping.Dispose();
+            wakeWorker.Dispose();
             diagnostics.Dispose();
         }
 

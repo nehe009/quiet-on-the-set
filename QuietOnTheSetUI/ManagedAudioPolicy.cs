@@ -7,7 +7,8 @@ internal sealed record ManagedAudioPolicy(
     [property: JsonPropertyName("maximumPercent"), JsonRequired] int MaximumPercent,
     [property: JsonPropertyName("deviceMaximums")] Dictionary<string, int>? DeviceMaximums = null,
     [property: JsonPropertyName("schedule")] DailySchedule? Schedule = null,
-    [property: JsonPropertyName("diagnostics")] DiagnosticLevel Diagnostics = DiagnosticLevel.Off)
+    [property: JsonPropertyName("diagnostics")] DiagnosticLevel Diagnostics = DiagnosticLevel.Off,
+    [property: JsonPropertyName("revision"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? Revision = null)
 {
     public const int InitialMaximum = 25;
 

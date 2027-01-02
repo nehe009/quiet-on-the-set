@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Xml;
 using System.Xml.Linq;
 
@@ -18,8 +19,13 @@ internal sealed record Preferences(
     string? InterfaceLanguage = null,
     string? Appearance = null,
     bool UseTwelveHourClock = false,
-    DiagnosticLevel Diagnostics = DiagnosticLevel.Off)
+    DiagnosticLevel Diagnostics = DiagnosticLevel.Off,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] KeyboardShortcut? RestoreShortcut = null)
 {
+    public KeyboardShortcut GetRestoreShortcut() => RestoreShortcut is { } shortcut && shortcut.IsValid()
+        ? shortcut
+        : KeyboardShortcut.Default;
+
     public Preferences WithVolumeLock(bool locked, int selectedMaximum, bool temporaryMaximum, PasswordVerifier? password) =>
         this with
         {
@@ -62,8 +68,10 @@ internal sealed record Preferences(
 
 internal sealed class SettingsStore
 {
+    internal const int RecoveryMaximum = 25;
     private readonly string directory;
     private string SettingsPath => Path.Combine(directory, "settings.json");
+    private string BackupPath => Path.Combine(directory, "settings.backup.json");
     public string LogsDirectory => Path.Combine(directory, "Logs");
 
     public SettingsStore(string? directory = null)
@@ -72,17 +80,30 @@ internal sealed class SettingsStore
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "QuietOnTheSetUI");
     }
 
-    public Preferences Load()
+    public Preferences Load() => Load(out _);
+
+    public Preferences Load(out bool recovered)
     {
-        if (File.Exists(SettingsPath))
+        recovered = false;
+        try
         {
-            var preferences = JsonSerializer.Deserialize<Preferences>(File.ReadAllText(SettingsPath))
-                ?? throw new JsonException("The settings file is empty.");
-            return preferences with
-            {
-                Maximum = Math.Clamp(preferences.Maximum, 0, 100),
-                Diagnostics = Enum.IsDefined(preferences.Diagnostics) ? preferences.Diagnostics : DiagnosticLevel.Off
-            };
+            if (ReadPreferences(SettingsPath) is { } current) return current;
+        }
+        catch (Exception exception) when (IsSettingsError(exception) && Directory.Exists(SettingsPath))
+        {
+            // A directory at the JSON path must not prevent reading usable legacy settings.
+        }
+        catch (Exception exception) when (IsSettingsError(exception))
+        {
+            if (ReadPreferences(BackupPath) is not { } backup) throw;
+            recovered = true;
+            return backup;
+        }
+
+        if (ReadPreferences(BackupPath) is { } existingBackup)
+        {
+            recovered = true;
+            return existingBackup;
         }
 
         if (!Directory.Exists(directory))
@@ -123,7 +144,27 @@ internal sealed class SettingsStore
             return migrated;
         }
 
-        return new Preferences();
+        return Directory.Exists(SettingsPath)
+            ? throw new IOException("The settings path is a directory.")
+            : new Preferences();
+    }
+
+    private static Preferences? ReadPreferences(string path)
+    {
+        try
+        {
+            var preferences = JsonSerializer.Deserialize<Preferences>(File.ReadAllText(path))
+                ?? throw new JsonException("The settings file is empty.");
+            return preferences with
+            {
+                Maximum = Math.Clamp(preferences.Maximum, 0, 100),
+                Diagnostics = Enum.IsDefined(preferences.Diagnostics) ? preferences.Diagnostics : DiagnosticLevel.Off
+            };
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
+        }
     }
 
     private static Preferences ReadLegacyPreferences(XElement legacy)
@@ -145,11 +186,25 @@ internal sealed class SettingsStore
     private void Save(Preferences preferences, bool overwrite)
     {
         Directory.CreateDirectory(directory);
-        string temporaryPath = SettingsPath + $".{Guid.NewGuid():N}.tmp";
+        string settings = JsonSerializer.Serialize(preferences);
+        WriteAtomically(SettingsPath, settings, overwrite);
         try
         {
-            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(preferences));
-            File.Move(temporaryPath, SettingsPath, overwrite);
+            WriteAtomically(BackupPath, settings, overwrite: true);
+        }
+        catch (Exception exception) when (IsSettingsError(exception))
+        {
+            Trace.TraceWarning("Could not update the settings backup: {0}", exception.Message);
+        }
+    }
+
+    private static void WriteAtomically(string path, string settings, bool overwrite)
+    {
+        string temporaryPath = path + $".{Guid.NewGuid():N}.tmp";
+        try
+        {
+            File.WriteAllText(temporaryPath, settings);
+            File.Move(temporaryPath, path, overwrite);
         }
         finally
         {

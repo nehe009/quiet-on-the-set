@@ -10,11 +10,7 @@ internal enum DiagnosticLevel { Off, Events, Detailed }
 internal sealed class DiagnosticLog(string path, string context, Func<IDisposable>? protectDirectory = null, long maximumBytes = 512 * 1024)
     : IDisposable
 {
-    private readonly Channel<LogEntry> entries = Channel.CreateBounded<LogEntry>(new BoundedChannelOptions(128)
-    {
-        SingleReader = true,
-        FullMode = BoundedChannelFullMode.DropOldest
-    });
+    private Channel<LogEntry>? entries;
     private Task? writer;
     private bool disposed;
     private volatile bool hasWriteError;
@@ -39,7 +35,16 @@ internal sealed class DiagnosticLog(string path, string context, Func<IDisposabl
         Level = level;
         if (level != DiagnosticLevel.Off)
         {
-            writer ??= Task.Run(WriteAsync);
+            if (entries is null)
+            {
+                var channel = Channel.CreateBounded<LogEntry>(new BoundedChannelOptions(128)
+                {
+                    SingleReader = true,
+                    FullMode = BoundedChannelFullMode.DropOldest
+                });
+                entries = channel;
+                writer = Task.Run(() => WriteAsync(channel.Reader));
+            }
             Write("loggingConfigured", new { level = level.ToString(), windowsVersion = Environment.OSVersion.Version.ToString() });
         }
     }
@@ -48,14 +53,14 @@ internal sealed class DiagnosticLog(string path, string context, Func<IDisposabl
     {
         if (!disposed && Level != DiagnosticLevel.Off)
         {
-            entries.Writer.TryWrite(new LogEntry(DateTimeOffset.UtcNow, context, kind, details));
+            entries?.Writer.TryWrite(new LogEntry(DateTimeOffset.UtcNow, context, kind, details));
         }
     }
 
-    private async Task WriteAsync()
+    private async Task WriteAsync(ChannelReader<LogEntry> reader)
     {
         long retryAfter = 0;
-        await foreach (LogEntry entry in entries.Reader.ReadAllAsync().ConfigureAwait(false))
+        await foreach (LogEntry entry in reader.ReadAllAsync().ConfigureAwait(false))
         {
             if (Environment.TickCount64 < retryAfter)
             {
@@ -100,7 +105,7 @@ internal sealed class DiagnosticLog(string path, string context, Func<IDisposabl
         }
 
         disposed = true;
-        entries.Writer.TryComplete();
+        entries?.Writer.TryComplete();
         // Logging must not prolong an ordinary process or service stop.
         try
         {

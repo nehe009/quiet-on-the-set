@@ -7,7 +7,7 @@ internal sealed class RestoreHotkey : NativeWindow, IDisposable
 {
     private const int HotkeyId = 1;
     private const int WmHotkey = 0x0312;
-    private const uint Modifiers = 0x0001 | 0x0002 | 0x0004 | 0x4000; // Alt, Ctrl, Shift, no repeat.
+    private const uint NoRepeat = 0x4000;
     private static readonly IntPtr MessageOnlyWindow = new(-3);
     private readonly Action restore;
 
@@ -16,13 +16,15 @@ internal sealed class RestoreHotkey : NativeWindow, IDisposable
         this.restore = restore;
     }
 
-    public static RestoreHotkey? TryRegister(Action restore)
+    public static RestoreHotkey? TryRegister(KeyboardShortcut shortcut, Action restore)
     {
+        if (!shortcut.IsValid()) return null;
+
         var window = new RestoreHotkey(restore);
         try
         {
             window.CreateHandle(new CreateParams { Parent = MessageOnlyWindow });
-            if (RegisterHotKey(window.Handle, HotkeyId, Modifiers, (uint)Keys.Q))
+            if (RegisterHotKey(window.Handle, HotkeyId, (uint)shortcut.Modifiers | NoRepeat, (uint)shortcut.Key))
             {
                 return window;
             }

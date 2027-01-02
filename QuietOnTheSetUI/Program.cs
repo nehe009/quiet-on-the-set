@@ -38,16 +38,22 @@ internal static class Program
             return DiagnosticOptions.Parse(args) is { } diagnostic ? AudioDiagnostics.Run(diagnostic) : 2;
         }
 
+        return RunDesktop(args);
+    }
+
+    private static int RunDesktop(string[] args)
+    {
         var settings = new SettingsStore();
         using var instance = new Mutex(false, @"Local\QuietOnTheSetUI", out bool firstInstance);
         Preferences? preferences = null;
+        bool recovered = false;
         try
         {
-            preferences = settings.Load();
+            preferences = settings.Load(out recovered);
         }
         catch (Exception exception) when (SettingsStore.IsSettingsError(exception))
         {
-            // The normal window can still open with defaults.
+            // The desktop applies a recovery limit if no saved settings can be loaded.
         }
 
         AppTheme theme = AppTheme.Configure(preferences?.Appearance);
@@ -60,20 +66,24 @@ internal static class Program
             return 0;
         }
 
-        if (preferences is null)
-        {
-            MessageBox.Show(strings["LoadError"], "Quiet on the Set", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            preferences = new Preferences();
-        }
-
+        bool recoveryLimit = preferences is null;
+        preferences ??= new Preferences(Maximum: SettingsStore.RecoveryMaximum, Locked: true);
         var options = LaunchOptions.Parse(args);
-        using var audio = new WindowsAudio();
-        using var form = new Form1(settings, audio, options, preferences, theme);
+        if (recoveryLimit) options = options with { Maximum = null };
+        using var audio = new WindowsAudio(endpointProbeIntervalMs: 500);
+        using var mainWindow = new MainWindow(settings, audio, options, preferences, theme);
         using var context = new ApplicationContext();
 
-        form.FormClosed += (_, _) => context.ExitThread();
-        _ = form.Handle;
-        form.Start();
+        mainWindow.FormClosed += (_, _) => context.ExitThread();
+        _ = mainWindow.Handle;
+        mainWindow.Start();
+        if (recovered || recoveryLimit)
+        {
+            string warning = recovered ? strings["SettingsRecovered"] : strings.Format("LoadError",
+                strings.Percent(SettingsStore.RecoveryMaximum / 100d));
+            mainWindow.BeginInvoke((Action)(() => MessageBox.Show(warning, "Quiet on the Set", MessageBoxButtons.OK,
+                MessageBoxIcon.Warning)));
+        }
         Application.Run(context);
         return 0;
     }

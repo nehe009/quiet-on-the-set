@@ -358,6 +358,54 @@ public sealed class BehaviorTests
     }
 
     [Fact]
+    public void CustomRestoreShortcutSurvivesRestart()
+    {
+        using var directory = new TemporarySettingsDirectory();
+        var store = new SettingsStore(directory.Path);
+        var shortcut = new KeyboardShortcut(ShortcutModifiers.Control | ShortcutModifiers.Alt, 'R');
+        store.Save(new Preferences(HideTrayIcon: true, RestoreShortcut: shortcut));
+
+        Assert.Equal(shortcut, store.Load().GetRestoreShortcut());
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"RestoreShortcut":{"Modifiers":3,"Key":123}}""")]
+    [InlineData("""{"RestoreShortcut":{"Modifiers":2,"Key":81}}""")]
+    public void MissingOrUnsupportedRestoreShortcutUsesTheOriginalShortcut(string json)
+    {
+        using var directory = new TemporarySettingsDirectory();
+        File.WriteAllText(Path.Combine(directory.Path, "settings.json"), json);
+        var store = new SettingsStore(directory.Path);
+
+        Assert.Equal(KeyboardShortcut.Default, store.Load().GetRestoreShortcut());
+    }
+
+    [Fact]
+    public void RecoversSavedLockAndLimitWhenPrimarySettingsAreCorrupt()
+    {
+        using var directory = new TemporarySettingsDirectory();
+        var store = new SettingsStore(directory.Path);
+        var locked = new Preferences(Maximum: 37, Locked: true, Password: PasswordVerifier.Create("pin"));
+        store.Save(locked);
+
+        File.WriteAllText(Path.Combine(directory.Path, "settings.json"), "invalid JSON");
+
+        Assert.Equal(locked, store.Load(out bool recovered));
+        Assert.True(recovered);
+    }
+
+    [Fact]
+    public void CorruptSettingsWithoutBackupAreNotTreatedAsNewPreferences()
+    {
+        using var directory = new TemporarySettingsDirectory();
+        var store = new SettingsStore(directory.Path);
+        File.WriteAllText(Path.Combine(directory.Path, "settings.json"), "invalid JSON");
+
+        Assert.Throws<System.Text.Json.JsonException>(() => store.Load());
+    }
+
+    [Fact]
     public void FailedMigrationWriteKeepsLegacyLockActiveAndCanBeRetried()
     {
         using var directory = new TemporarySettingsDirectory();

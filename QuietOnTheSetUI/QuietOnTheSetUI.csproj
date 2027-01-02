@@ -6,12 +6,12 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <ApplicationIcon>Resources\CircleNote.ico</ApplicationIcon>
+    <ApplicationIcon>Resources\VolumeLimit.ico</ApplicationIcon>
     <Version>2.1.0</Version>
     <StartupHookSupport>false</StartupHookSupport>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.0" />
-    <EmbeddedResource Include="Resources\CircleNote.ico;Resources\CircleCrossNote.ico" />
+    <EmbeddedResource Include="Resources\VolumeLimit.ico;Resources\VolumeLimitLocked.ico" />
   </ItemGroup>
 </Project>

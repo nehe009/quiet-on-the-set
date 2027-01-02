@@ -29,6 +29,7 @@ OutputBaseFilename=setup-{#MyAppVersion}
 Compression=lzma
 SolidCompression=yes
 InfoBeforeFile=LICENSE
+SetupIconFile=QuietOnTheSetUI\Resources\VolumeLimit.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 CloseApplications=yes
 RestartApplications=no

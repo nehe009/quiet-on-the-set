@@ -24,23 +24,31 @@ internal sealed class WindowsAudio : IDisposable
     private readonly EndpointNotifications notifications;
     private readonly bool subscribeToNotifications;
     private readonly float correctionTolerance;
+    private readonly int endpointProbeIntervalMs;
     private bool notificationsRegistered;
     private IAudioEndpointVolume? endpoint;
     private AudioOutput? output;
     private long retryDeviceAfter;
+    private long nextEndpointProbe;
+    private int endpointChanged;
 
-    public WindowsAudio(bool subscribeToNotifications = true, float correctionTolerance = 0f)
+    public WindowsAudio(bool subscribeToNotifications = true, float correctionTolerance = 0f, int endpointProbeIntervalMs = 0)
     {
         this.subscribeToNotifications = subscribeToNotifications;
         this.correctionTolerance = correctionTolerance;
-        notifications = new EndpointNotifications(() => DefaultOutputChanged?.Invoke());
+        this.endpointProbeIntervalMs = endpointProbeIntervalMs;
+        notifications = new EndpointNotifications(() =>
+        {
+            Interlocked.Exchange(ref endpointChanged, 1);
+            DefaultOutputChanged?.Invoke();
+        });
     }
 
     public event Action? DefaultOutputChanged;
 
     public AudioFailure? LastFailure { get; private set; }
 
-    public AudioReading? ReadVolume(Func<string, VolumeSetting?> resolveLimit)
+    public AudioReading? ReadVolume(Func<string, VolumeSetting?> resolveLimit, Func<bool>? canCorrect = null)
     {
         if (Environment.TickCount64 < retryDeviceAfter)
         {
@@ -59,12 +67,13 @@ internal sealed class WindowsAudio : IDisposable
                 return null;
             }
 
+            outputId = output.Id;
             VolumeSetting? limit = resolveLimit(output.Id);
             int? maximum = limit?.Maximum;
             operation = AudioOperation.ReadVolume;
             endpoint.GetMasterVolumeLevelScalar(out float volume);
             volumeBefore = volume;
-            bool correction = VolumeLimit.NeedsCorrection(volume, maximum, correctionTolerance);
+            bool correction = VolumeLimit.NeedsCorrection(volume, maximum, correctionTolerance) && (canCorrect?.Invoke() ?? true);
             if (correction)
             {
                 Guid eventContext = Guid.Empty;
@@ -88,6 +97,13 @@ internal sealed class WindowsAudio : IDisposable
 
     private void RefreshDevice(ref AudioOperation operation, ref string? outputId)
     {
+        long now = Environment.TickCount64;
+        if (Interlocked.Exchange(ref endpointChanged, 0) == 0 && now < nextEndpointProbe)
+        {
+            return;
+        }
+
+        nextEndpointProbe = now + endpointProbeIntervalMs;
         if (enumerator is null)
         {
             enumerator = (IMMDeviceEnumerator)Activator.CreateInstance(
@@ -175,6 +191,7 @@ internal sealed class WindowsAudio : IDisposable
 
     public void Dispose()
     {
+        nextEndpointProbe = 0;
         ReleaseEndpoint();
         if (enumerator is not null)
         {

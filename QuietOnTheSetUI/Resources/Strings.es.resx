@@ -84,6 +84,33 @@
   <data name="Settings" xml:space="preserve">
     <value>Preferencias</value>
   </data>
+  <data name="AboutTitle" xml:space="preserve">
+    <value>Acerca de y contacto</value>
+  </data>
+  <data name="AboutAuthor" xml:space="preserve">
+    <value>Autor de esta versión</value>
+  </data>
+  <data name="AboutRepositories" xml:space="preserve">
+    <value>Repositorios en GitHub</value>
+  </data>
+  <data name="AboutOriginalProject" xml:space="preserve">
+    <value>Proyecto original de Troy Larson</value>
+  </data>
+  <data name="AboutUpstreamFork" xml:space="preserve">
+    <value>Fork de RenOfHeavens</value>
+  </data>
+  <data name="AboutCurrentFork" xml:space="preserve">
+    <value>Fork actual de nehe009</value>
+  </data>
+  <data name="AboutLinkError" xml:space="preserve">
+    <value>Windows no pudo abrir {0}.</value>
+  </data>
+  <data name="Copy" xml:space="preserve">
+    <value>Copiar</value>
+  </data>
+  <data name="Copied" xml:space="preserve">
+    <value>Copiado</value>
+  </data>
   <data name="AutoStart" xml:space="preserve">
     <value>Abrir al iniciar sesión</value>
   </data>
@@ -102,8 +129,23 @@
   <data name="RestoreShortcut" xml:space="preserve">
     <value>Abrir con {0}</value>
   </data>
-  <data name="RestoreKeys" xml:space="preserve">
-    <value>Ctrl+Alt+Mayús+Q</value>
+  <data name="ChangeShortcut" xml:space="preserve">
+    <value>Cambiar atajo…</value>
+  </data>
+  <data name="ShortcutTitle" xml:space="preserve">
+    <value>Atajo para volver a abrir la app</value>
+  </data>
+  <data name="ShortcutModifiers" xml:space="preserve">
+    <value>Teclas modificadoras</value>
+  </data>
+  <data name="ShortcutKey" xml:space="preserve">
+    <value>Tecla</value>
+  </data>
+  <data name="ShortcutShift" xml:space="preserve">
+    <value>Mayús</value>
+  </data>
+  <data name="ShortcutDefault" xml:space="preserve">
+    <value>Restaurar atajo original</value>
   </data>
   <data name="Language" xml:space="preserve">
     <value>Idioma</value>
@@ -127,7 +169,10 @@
     <value>Usar el idioma de Windows</value>
   </data>
   <data name="LoadError" xml:space="preserve">
-    <value>No se pudieron cargar tus preferencias. Esta sesión usará los valores predeterminados.</value>
+    <value>No se pudieron cargar tus preferencias ni una copia de respaldo. En el modo de escritorio, el volumen queda limitado al {0} hasta que lo desbloquees.</value>
+  </data>
+  <data name="SettingsRecovered" xml:space="preserve">
+    <value>Se cargaron tus preferencias desde la copia de respaldo.</value>
   </data>
   <data name="SaveError" xml:space="preserve">
     <value>No se pudieron guardar tus preferencias.</value>
@@ -143,6 +188,9 @@
   </data>
   <data name="ShortcutError" xml:space="preserve">
     <value>{0} no está disponible. El icono seguirá visible al cerrar la ventana.</value>
+  </data>
+  <data name="ShortcutConflict" xml:space="preserve">
+    <value>Windows no pudo registrar {0}. Elige otra combinación.</value>
   </data>
   <data name="AlreadyRunning" xml:space="preserve">
     <value>Quiet on the Set ya está en ejecución.</value>
@@ -256,7 +304,7 @@
     <value>Límite aplicado: {0}</value>
   </data>
   <data name="ServiceNoAppliedLimit" xml:space="preserve">
-    <value>Esperando una salida de audio</value>
+    <value>El límite informado por el servicio no está disponible</value>
   </data>
   <data name="InstallService" xml:space="preserve">
     <value>Instalar servicio</value>
@@ -281,6 +329,42 @@
   </data>
   <data name="ServiceCommandError" xml:space="preserve">
     <value>Windows no pudo completar la acción del servicio (código {0}).</value>
+  </data>
+  <data name="ServicePolicyUnconfirmed" xml:space="preserve">
+    <value>Se guardó la configuración, pero el servicio no confirmó que haya cargado los cambios.</value>
+  </data>
+  <data name="ResetManagedPassword" xml:space="preserve">
+    <value>Restablecer clave administrada…</value>
+  </data>
+  <data name="ResetManagedPasswordTitle" xml:space="preserve">
+    <value>Restablecer clave administrada</value>
+  </data>
+  <data name="ResetManagedPasswordHelp" xml:space="preserve">
+    <value>Define una clave nueva para pausar el servicio o aplicar cambios. Se conservan los límites y los horarios.</value>
+  </data>
+  <data name="NewManagedPassword" xml:space="preserve">
+    <value>Nueva clave administrada</value>
+  </data>
+  <data name="ManagedPasswordTitle" xml:space="preserve">
+    <value>Clave del servicio administrado</value>
+  </data>
+  <data name="ManagedPasswordHelp" xml:space="preserve">
+    <value>Ingresa la clave administrada para continuar.</value>
+  </data>
+  <data name="ManagedPasswordIncorrect" xml:space="preserve">
+    <value>No se pudo verificar la clave. Un administrador puede restablecerla desde la ventana del servicio administrado.</value>
+  </data>
+  <data name="ManagedPasswordsDiffer" xml:space="preserve">
+    <value>Las claves nuevas no coinciden.</value>
+  </data>
+  <data name="ManagedPasswordUnavailable" xml:space="preserve">
+    <value>Windows no pudo completar la operación de clave administrada. Un administrador puede volver a intentarlo o revisar los permisos de la clave del Registro.</value>
+  </data>
+  <data name="ManagedPasswordUpdated" xml:space="preserve">
+    <value>Se actualizó la clave administrada.</value>
+  </data>
+  <data name="Continue" xml:space="preserve">
+    <value>Continuar</value>
   </data>
   <data name="DiagnosticsButton" xml:space="preserve">
     <value>Registro de diagnóstico…</value>
