@@ -1,77 +1,83 @@
 # Quiet on the Set
 
-A Windows tray utility that limits the master volume of the default multimedia output. It follows changes to the default output, including USB and Bluetooth devices, and resumes monitoring when an output becomes available.
+Quiet on the Set limita el volumen principal de Windows. Puedes fijar un máximo general, usar un límite distinto para tus auriculares y bajar ese límite por la noche. La aplicación corrige el volumen cuando supera el máximo y sigue la salida multimedia predeterminada de Windows aunque cambies de dispositivo.
 
-The release target is Windows 10 (22H2) and Windows 11 on x64. The self-contained Windows package includes the .NET runtime.
+## Instalar y empezar
 
-## Use
+La versión actual está pensada para **Windows 10 22H2 y Windows 11 en equipos x64**. El instalador completo y el ZIP autocontenido incluyen .NET 10. Para limitar el volumen necesitas una salida de audio activa en Windows.
 
-1. Start `QuietOnTheSetUI.exe` and choose a maximum on the slider.
-2. Leave both password fields empty or enter the same password in both fields. Select **Lock limit**.
-3. To change the limit or exit, unlock the app first. If you set a password, enter it in both fields and select **Unlock**.
-4. Close or minimize the window to leave it running in the tray. Double-click the icon or select **Open window** to reopen it.
+- Con el **instalador**, ejecuta el archivo `Quiet-on-the-Set-2.1.0-Setup-win-x64.exe`, autoriza la instalación y abre **Quiet on the Set** desde el menú Inicio. El instalador incorpora .NET, ofrece español e inglés y funciona sin conexión. Windows puede mostrar un aviso porque el instalador de prueba carece de firma digital.
+- Con el **ZIP**, extrae la carpeta completa y abre `QuietOnTheSetUI.exe`. Puedes usar el modo de escritorio desde una cuenta estándar.
+- Si quieres preparar tu propia copia, consulta los pasos de [Compilar y empaquetar](#compilar-y-empaquetar).
 
-Choose **English**, **Español**, or **Follow Windows** under **Preferences → Language**. The language changes immediately and is saved for the next launch.
+Para fijar el máximo, ajusta **Límite general** y pulsa **Bloquear límite**. La contraseña de escritorio es opcional. Si eliges una, escríbela en ambos campos y vuelve a introducirla para desbloquear. Al cerrar o minimizar la ventana, el límite se mantiene mientras la aplicación siga en ejecución. Puedes volver a abrirla desde el icono de la bandeja.
 
-Under **Preferences → Appearance**, choose **Light**, **Dark**, or **Follow Windows**. Use **Exit** and reopen the app to apply the chosen theme. The Windows high-contrast theme takes priority.
+## Salidas, horarios y bandeja
 
-The app corrects volume changes after Windows applies them. The limit applies while the app is running. A password controls unlocking from the app and is stored as a salted verifier. New preferences are saved in `%LOCALAPPDATA%\QuietOnTheSetUI\settings.json`. On first launch, the app imports compatible legacy preferences from that folder when available. The legacy configuration file is retained.
+**Límite por salida…** guarda el máximo para el dispositivo multimedia que aparece en ese momento. Por ejemplo, puedes limitar los altavoces al 50 % y unos auriculares Bluetooth al 25 %. El límite general se usa en las salidas que carecen de un máximo propio. Si desconectas una salida, la aplicación vuelve a buscar la que Windows seleccione como predeterminada.
 
-### Output limits and tray status
+En **Horarios…** puedes activar tres franjas independientes, **Mañana**, **Tarde** y **Noche**. Puedes usar el formato de 12 o 24 horas. Una franja nocturna de **22:00 a 06:00** cruza medianoche sin dividirse en dos. Las franjas activas tienen un inicio y un fin distintos y pueden ser consecutivas. El máximo de una franja solo reduce el límite que ya corresponda al dispositivo.
 
-Select **Output limit…** while unlocked to save a separate maximum for the output shown in the dialog. Clear **Set a separate limit for this output** and save to restore the general limit for that output. Windows can distinguish two outputs that have the same display name. A saved limit follows the Windows output that was selected when the dialog opened.
+En **Preferencias…** puedes abrir la interfaz al iniciar sesión, iniciarla en segundo plano u ocultar sus avisos. Si ocultas el icono de la bandeja, **Ctrl + Alt + Mayús + Q** vuelve a abrir la ventana. Usa **Cambiar atajo…** para elegir tu combinación. Si Windows no puede registrar el atajo al arrancar, la aplicación mantiene visible el icono de la bandeja.
 
-When locked, the app applies the active output's saved limit or falls back to the general slider limit. A temporary `maxvol` overrides both until you move the general slider. Hover over the tray icon or open its menu to see the active output, lock state, and applied limit. If Windows has no default multimedia output, the tray shows **No audio output**.
+La ventana principal reúne los controles de volumen, los horarios y el bloqueo. **Preferencias…** se abre aparte y permite elegir español o inglés, seguir el idioma de Windows y cambiar la apariencia a clara, oscura o la del sistema. El idioma cambia en el momento. Para aplicar una apariencia nueva, sal de la aplicación y vuelve a abrirla. **Acerca de y contacto…** muestra la versión, los datos de contacto y los repositorios del proyecto.
 
-Enable **Hide Tray Icon** if you want the app to run in the background without a tray icon. Press **Ctrl+Alt+Shift+Q** to reopen the window. If Windows cannot register that shortcut, the app keeps the tray icon available.
+El icono de la app y de la bandeja cambia con el estado de bloqueo. La interfaz se ajusta al área de trabajo de Windows y solo usa desplazamiento si los controles no caben en la pantalla.
 
-### Time-based limits
+## Servicio administrado y desinstalación
 
-While unlocked, open **Schedule…** to enable and configure **Morning**, **Afternoon**, and **Night** independently. Choose a 12-hour or 24-hour display and set a start, end, and maximum for each enabled period. For example, **22:00–06:00** and **10:00 PM–06:00 AM** cover the same overnight period. Changing the format preserves the times. The start is included and the end belongs to the next period or to the usual limit. Enabled periods must have different start and end times and cannot overlap.
+Usa **Servicio administrado…** si quieres que el límite empiece con Windows y siga funcionando aunque la interfaz esté cerrada. Desde ahí puedes instalar el servicio, publicar los límites y horarios y consultar qué máximo está aplicando. Una cuenta estándar puede consultar su estado. Windows pide autorización administrativa para instalarlo o gestionarlo.
 
-When the app is locked, a scheduled maximum can lower the general, output-specific, or temporary command-line limit. A stricter limit already in effect still applies. During gaps or disabled periods, the app uses the usual limit. At a boundary, the app updates the cap and lowers the volume if needed. The tray shows the period when it determines the applied limit.
+El arranque de la interfaz al iniciar sesión puede convivir con el servicio. Mientras haya un servicio registrado, la interfaz deja el control del volumen en sus manos. Si pausas o detienes el servicio, el limitador de escritorio sigue suspendido hasta que el servicio se reanude o se desinstale.
 
-### Command-line arguments
+Puedes establecer o restablecer la **clave administrada** con permisos de administrador. Una vez configurada, se pide al pausar el servicio o aplicarle cambios. Restablecerla conserva los límites, los horarios y el estado del servicio. Es una clave independiente de la contraseña opcional de escritorio.
 
-Options apply to the current launch. The same options may be written bare or prefixed with `-`, `--` or `/`.
+Para quitar la aplicación instalada, abre **Configuración de Windows → Aplicaciones → Quiet on the Set → Desinstalar**. Autoriza la operación mediante UAC si Windows lo solicita. El desinstalador intenta retirar primero el servicio que usa esa misma copia. Si no puede retirarlo, cancela la operación para conservar sus archivos. El [modo administrado](MODO-ADMINISTRADO.md) explica cómo instalar el servicio desde el ZIP y qué hacer si ya tienes otra copia registrada.
 
-| Argument | Effect |
+## Diagnóstico y recuperación
+
+**Preferencias → Registro de diagnóstico…** permite activar un registro de eventos o un registro detallado. Los registros están desactivados inicialmente. Puedes consultar la carpeta desde el diálogo y activar el mismo nivel para el servicio al publicar su configuración. Si necesitas comparar qué ocurre en la sesión estándar y como `SYSTEM`, sigue la [guía de diagnóstico](DIAGNOSTICO-WINDOWS.md).
+
+Las preferencias de escritorio se guardan en `%LOCALAPPDATA%\QuietOnTheSetUI\settings.json`. La app guarda además una copia de respaldo. Si el archivo principal se daña y la copia está disponible, la app la recupera. Si la configuración existente resulta ilegible y no hay una copia utilizable, el modo de escritorio aplica un límite de recuperación del 25 % y muestra un aviso. La política del servicio se guarda aparte en `ProgramData`. La aplicación también puede importar las preferencias compatibles de versiones anteriores.
+
+Con la ventana oculta y el registro apagado, la interfaz consulta el audio cuando necesita aplicar un límite o actualizar su estado. El servicio pausado deja de comprobar el audio y la cola de diagnóstico se crea al activar el registro. Aún no hay cifras de consumo de CPU o RAM verificadas en Windows.
+
+## Opciones al ejecutar
+
+Estas opciones afectan a la sesión actual. Puedes escribirlas sin prefijo o con `-`, `--` o `/`.
+
+| Opción | Qué hace |
 | --- | --- |
-| `lock` | Start with the volume limit locked. |
-| `maxvol=50` | Set the maximum to 50% for this launch. To save a new maximum, choose it with the slider and lock it. |
-| `min` | Start in the tray. |
-| `quiet` | Suppress tray balloons for this launch. |
+| `lock` | Arranca con el límite de escritorio bloqueado. |
+| `maxvol=50` | Selecciona temporalmente el 50 % como máximo de escritorio. Mientras se usa este valor, sustituye el límite general y el de la salida. Las franjas activas aún pueden reducirlo. |
+| `min` | Arranca en segundo plano. |
+| `quiet` | Silencia los avisos de la bandeja durante esa sesión. |
 
 ```powershell
 .\QuietOnTheSetUI.exe -lock -maxvol=40 -min -quiet
 ```
 
-## Build and test
+## Compilar y empaquetar
 
-For the opt-in Windows audio probe, see [Windows audio diagnostics](DIAGNOSTICO-WINDOWS.md).
-For installation, permissions, and testing of the managed Windows service, see [Managed mode](MODO-ADMINISTRADO.md).
-
-Use the .NET 10 SDK. On Windows, run these commands from the repository root.
+Desde la raíz del repositorio, con el **SDK de .NET 10**, ejecuta estos comandos en Windows.
 
 ```powershell
-dotnet build QuietOnTheSetUI/QuietOnTheSetUI.sln -c Release
 dotnet test QuietOnTheSet.Tests/QuietOnTheSet.Tests.csproj -c Release
 dotnet publish QuietOnTheSetUI/QuietOnTheSetUI.csproj -c Release -r win-x64 --self-contained -o artifacts/win-x64
 ```
 
-To build an installer from the published output, compile `innosetup.iss` with Inno Setup 6.3 or newer. The setup executable is placed in `artifacts/installer`.
+Para armar el instalador, usa **NSIS 3.11 o posterior** y **Python 3**. Pasa la carpeta publicada en el paso anterior y deja `makensis` en el PATH, o indica su ruta con `--makensis`. El ejecutable se guarda en `artifacts/installer`. El repositorio también conserva el script de Inno Setup.
 
-For release validation, run the published app on Windows 10 and Windows 11 and check that it:
+```powershell
+python installer/build_installer.py artifacts/win-x64
+```
 
-- Reduces a volume above the limit on lock and after later changes, while leaving lower volumes alone.
-- Follows a change of default output and recovers after unplugging or reconnecting the only output.
-- Applies different limits when switching between two saved outputs, falls back to the general limit on an unconfigured output, and updates the tray status at each switch.
-- Hides the tray icon when requested, restores the window with Ctrl+Alt+Shift+Q, and retains the tray icon when the shortcut is unavailable.
-- Applies a scheduled limit across midnight and restores the usual cap at the end of the period.
-- Starts in the tray with `min`, preserves the saved lock state, and applies a temporary cap with `lock maxvol=40`.
-- Restores the saved maximum after unlocking a temporary cap and restarting without arguments.
-- Updates the displayed level after a correction, restores the window from the tray, and exits after unlocking.
-- Starts on the next sign-in when enabled, and restores preferences after a restart.
-- Shows startup as disabled after moving the portable app to a new directory. Uninstalling an installed copy preserves startup registration for a separate portable copy.
+Si necesitas una salida más pequeña y el equipo ya tiene **.NET Desktop Runtime 10 x64**, puedes generar una distribución dependiente del runtime con `--self-contained false` y otra carpeta de salida. El instalador NSIS actual usa la publicación completa.
 
-Based on [Quiet on the Set by Troy Larson](https://github.com/troylar/quiet-on-the-set) and the [fork by RenOfHeavens](https://github.com/RenOfHeavens/quiet-on-the-set). Distributed under the [MIT license](LICENSE).
+La última compilación de prueba pasó **56 pruebas automatizadas**. Se comprobó la instalación y desinstalación sin servicio activo en Wine. Sigue pendiente probar en Windows el instalador con un servicio activo, el aviso de UAC, el restablecimiento de clave y distintos niveles de escala de pantalla.
+
+## Créditos
+
+Esta versión es el fork de **Nehemias Velasquez**. El sitio web y el contacto de WhatsApp también están en **Acerca de y contacto…**. [Sitio web](https://ofertastecnologicas.com.co/) · [Fork actual](https://github.com/nehe009/quiet-on-the-set)
+
+El proyecto parte de **Quiet on the Set**, de Troy Larson, y del fork de RenOfHeavens. [Proyecto original](https://github.com/troylar/quiet-on-the-set) · [Fork de RenOfHeavens](https://github.com/RenOfHeavens/quiet-on-the-set) · [Licencia MIT](LICENSE)
